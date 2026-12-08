@@ -2,11 +2,14 @@
 #+language: it
 #+startup: content
 
+#+html: <p align="center"><img src="logo.svg" width="200" alt="Arriccio: un pezzo di muro su un pavimento a scacchi, a sinistra i mattoni nudi, a destra l'arriccio ruvido con la sinopia di un'aureola e delle sue linee di squadratura, e un frattazzo posato a terra, a puntini"></p>
+
 Un sistema [[https://guix.gnu.org][Guix]] fatto a pezzi componibili. Per ora c'è una macchina, quella di lavoro: Guix System
 dentro WSL2, con [[https://github.com/avit-io/intonaco][intonaco]] come editor.
 
 L'arriccio è lo strato di calce grezza che si stende sui mattoni, prima dell'intonaco: è la base,
-e il colore si mette sopra. Qui la base è il sistema, e sopra c'è intonaco.
+e il colore si mette sopra. Sull'arriccio il pittore traccia la sinopia, il disegno in terra rossa
+che l'intonaco poi copre. Qui la base è il sistema, e sopra c'è intonaco.
 
 * Partire da zero
 
@@ -168,6 +171,7 @@ modules/arriccio/
   packages/intonaco.scm  intonaco, impacchettato per Guix
   machines/work.scm      la macchina di lavoro: wsl-os di Guix, più i nostri pezzi
 local/ca/                certificati della rete locale, fuori dal repository
+tools/logo.el            il logo, a puntini come quelli di bottega e intonaco
 #+end_example
 
 Un /pezzo/ (=piece=) è ciò che una questione aggiunge a una macchina: servizi di sistema, servizi
