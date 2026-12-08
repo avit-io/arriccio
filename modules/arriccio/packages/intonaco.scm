@@ -21,6 +21,7 @@
   #:use-module (guix packages)
   #:use-module (guix gexp)
   #:use-module (guix git-download)
+  #:use-module ((guix utils) #:select (version>?))
   #:use-module (guix build-system)
   #:use-module (guix build-system emacs)
   #:use-module (guix build-system go)
@@ -79,13 +80,21 @@
       (error "arriccio: Guix has no package called" name)))
 
 (define (tree-sitter-grammars)
-  "Every tree-sitter grammar Guix has, like nixpkgs' with-all-grammars."
-  (fold-packages (lambda (package result)
-                   (if (eq? 'tree-sitter
-                            (build-system-name (package-build-system package)))
-                       (cons package result)
-                       result))
-                 '()))
+  "Every tree-sitter grammar Guix has, like nixpkgs' with-all-grammars: for each name the
+newest version only, since a profile cannot hold two of the same name."
+  (let ((newest (make-hash-table)))
+    (fold-packages (lambda (package _)
+                     (when (eq? 'tree-sitter
+                                (build-system-name (package-build-system package)))
+                       (let ((known (hash-ref newest (package-name package))))
+                         (when (or (not known)
+                                   (version>? (package-version package)
+                                              (package-version known)))
+                           (hash-set! newest (package-name package) package)))))
+                   #f)
+    ;; Sorted, so that the same Guix gives the same profile.
+    (sort (hash-map->list (lambda (_ package) package) newest)
+          (lambda (a b) (string<? (package-name a) (package-name b))))))
 
 ;;;
 ;;; Fallbacks: used only if the pinned Guix has no package of that name. Not exported, so
