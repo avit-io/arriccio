@@ -1,0 +1,187 @@
+#+title: Arriccio
+#+language: it
+#+startup: content
+
+Un sistema [[https://guix.gnu.org][Guix]] fatto a pezzi componibili. Per ora c'è una macchina, quella di lavoro: Guix System
+dentro WSL2, con [[https://github.com/avit-io/intonaco][intonaco]] come editor.
+
+L'arriccio è lo strato di calce grezza che si stende sui mattoni, prima dell'intonaco: è la base,
+e il colore si mette sopra. Qui la base è il sistema, e sopra c'è intonaco.
+
+* Partire da zero
+
+Serve una macchina con NixOS: per lavoro la più comoda è NixOS-WSL sullo stesso Windows, perché
+l'immagine finisce subito in =C:=. Da lì Guix costruisce l'immagine WSL di arriccio, e Windows la
+importa come una distribuzione qualunque.
+
+** 1. Guix su NixOS
+
+Nella configurazione di NixOS:
+
+#+begin_src nix
+services.guix.enable = true;
+#+end_src
+
+poi ~sudo nixos-rebuild switch~ e una shell nuova: ~guix --version~ deve rispondere.
+
+** 2. I certificati, se si è dietro Netskope
+
+Netskope firma ogni connessione HTTPS con l'autorità dell'azienda. Guix la deve conoscere sia
+mentre costruisce, sia dentro l'immagine.
+
+- Su NixOS :: basta che sia già fra le autorità del sistema (=security.pki.certificateFiles=): Guix
+  legge =/etc/ssl/certs=.
+- Nell'immagine :: la mette il pezzo =corporate-ca=: ogni =.pem= in =local/ca/= diventa un'autorità
+  di arriccio. =local/= non va nel repository.
+
+Il certificato di Netskope sta di solito dal lato Windows, in
+=C:\ProgramData\Netskope\STAgent\data\nscacert.pem=:
+
+#+begin_src sh
+mkdir -p local/ca
+cp /mnt/c/ProgramData/Netskope/STAgent/data/nscacert.pem local/ca/netskope.pem
+#+end_src
+
+** 3. Il lock e l'immagine
+
+#+begin_src sh
+git clone https://github.com/avit-io/arriccio && cd arriccio
+make lock     # solo la prima volta: fissa Guix a un commit; poi git add channels-lock.scm
+make image    # _build/arriccio-wsl2.tar.gz
+#+end_src
+
+Ogni target del =Makefile= passa da ~guix time-machine~ alla revisione del lock, non dal Guix
+installato. La prima volta Guix costruisce sé stesso a quella revisione, e ci vuole un po'.
+
+** 4. Importarla in Windows
+
+Da NixOS-WSL l'immagine si copia in Windows:
+
+#+begin_src sh
+cp _build/arriccio-wsl2.tar.gz /mnt/c/Users/<utente-windows>/Downloads/
+#+end_src
+
+Poi, in PowerShell:
+
+#+begin_src powershell
+wsl --import arriccio $env:USERPROFILE\wsl\arriccio $env:USERPROFILE\Downloads\arriccio-wsl2.tar.gz
+wsl -d arriccio
+#+end_src
+
+Al primo avvio arriccio fa partire shepherd, aspetta che risponda e apre una shell come utente
+=avit=. L'utente si sceglie in =modules/arriccio/machines/work.scm=.
+
+** 5. Da dentro, ogni volta che cambia qualcosa
+
+Arriccio si riconfigura da un suo clone. =local/ca= va ricopiato, perché non è nel repository:
+
+#+begin_src sh
+git clone https://github.com/avit-io/arriccio ~/arriccio && cd ~/arriccio
+mkdir -p local/ca && cp /mnt/c/ProgramData/Netskope/STAgent/data/nscacert.pem local/ca/netskope.pem
+make reconfigure
+#+end_src
+
+* L'immagine già pronta
+
+A ogni push su =main= la CI costruisce l'immagine alla revisione del lock e la pubblica come
+release: si scarica da
+[[https://github.com/avit-io/arriccio/releases/latest/download/arriccio-wsl2.tar.gz]], con accanto la
+sua =sha256=, e si importa come al passo 4.
+
+È un'immagine senza certificati aziendali: va bene fuori da Netskope, o dove l'IT esclude
+dall'ispezione i domini di Guix (=codeberg.org=, =ci.guix.gnu.org=, =bordeaux.guix.gnu.org=). Dietro
+Netskope, senza quelle eccezioni, l'immagine si costruisce da sé con il passo 3, con =local/ca= al
+suo posto.
+
+* Intonaco
+
+Il pezzo =intonaco= mette nel sistema il pacchetto Guix di intonaco
+(=modules/arriccio/packages/intonaco.scm=), fatto come il suo =nix/intonaco.nix=:
+
+- =intonaco= :: Emacs con la configurazione di intonaco, che sta nello store in sola lettura; lo
+  stato va in =$XDG_STATE_HOME/intonaco=.
+- =intonaco-sessionizer= :: sceglie un progetto con fzf e apre la sua sessione di tmux.
+- =share/intonaco/tmux/= :: il frammento per tmux e i colori di Ocra, scritti da bottega mentre il
+  pacchetto si costruisce.
+
+I pacchetti di Emacs vengono da Guix e si cercano per nome, alla revisione del lock: Guix li mette
+in =EMACSLOADPATH=, e le grammatiche di tree-sitter in =TREE_SITTER_GRAMMAR_PATH=. Se a quella
+revisione Guix non ha =emacs-treesit-auto= o =emacs-gleam-ts-mode=, li costruisce arriccio dai loro
+repository; =emacs-which-key=, che da Emacs 30 è di serie, si salta se manca.
+
+intonaco e bottega sono fissati a un commit, con il suo hash. Per aggiornarli si cambia il commit
+in =intonaco.scm= e si ricalcola l'hash:
+
+#+begin_src sh
+git clone https://github.com/avit-io/intonaco /tmp/intonaco
+git -C /tmp/intonaco checkout <commit>
+guix hash -x --serializer=nar /tmp/intonaco
+#+end_src
+
+Il frammento per tmux, finché arriccio non ha Guix Home, si include a mano da
+=~/.config/tmux/tmux.conf=:
+
+#+begin_src conf
+source-file /run/current-system/profile/share/intonaco/tmux/intonaco.conf
+source-file /run/current-system/profile/share/intonaco/tmux/ocra.conf
+#+end_src
+
+* Al posto del flake
+
+Guix non ha un file che faccia tutto quello che fa =flake.nix=. Lo stesso lavoro è diviso fra tre
+cose: i /channel/ dicono da dove vengono i sorgenti, ~guix time-machine~ fissa la revisione, e i
+moduli Guile sono gli output.
+
+| Nix                               | Guix, in arriccio                                                     |
+|-----------------------------------+-----------------------------------------------------------------------|
+| =inputs= di =flake.nix=           | =channels.scm=                                                        |
+| =flake.lock=                      | =channels-lock.scm=, scritto da ~guix describe -f channels~ (~make lock~) |
+| ~nix flake update~                | ~make lock~                                                           |
+| eseguire alla revisione del lock  | ~guix time-machine -C channels-lock.scm -- …~                         |
+| il repository come flake          | il repository come channel: =.guix-channel=                           |
+| =outputs=                         | i moduli Guile in =modules/=: pacchetti, pezzi, macchine              |
+| =nixosConfigurations.work=        | =(arriccio machines work)=, con ~guix system~                         |
+| =packages.default=                | =(arriccio packages intonaco)=, con ~guix build -e~                   |
+| =overlays=                        | varianti di pacchetto con =(inherit …)=; nessun overlay globale       |
+| =homeManagerModules=              | servizi di Guix Home (il campo =home= dei pezzi)                      |
+| =devShells=                       | =manifest.scm= e ~guix shell~; con direnv, ~use guix~                 |
+| ~nix flake check~                 | ~make check~                                                          |
+
+Ci sono due differenze che contano.
+
+- Gli output non hanno uno schema :: =outputs= di un flake ha attributi con nomi e tipi fissati.
+  Qui un modulo esporta valori Scheme qualsiasi, e chi usa arriccio come channel li importa per
+  nome, come un qualunque modulo.
+- La valutazione non è sigillata :: un flake valuta in modo puro: niente variabili d'ambiente,
+  niente file fuori dal repository. Guix no: è Scheme normale, e può leggere il disco. Arriccio lo
+  usa in un solo punto, =local/ca=, e la regola è che tutto il resto venga dal lock.
+
+* Com'è fatto
+
+#+begin_example
+.guix-channel            arriccio è un channel; i moduli stanno in modules/
+channels.scm             da dove viene Guix
+channels-lock.scm        a quale commit (make lock)
+modules/arriccio/
+  piece.scm              il record <piece>
+  pieces/                base, corporate-ca, intonaco
+  packages/intonaco.scm  intonaco, impacchettato per Guix
+  machines/work.scm      la macchina di lavoro: wsl-os di Guix, più i nostri pezzi
+local/ca/                certificati della rete locale, fuori dal repository
+#+end_example
+
+Un /pezzo/ (=piece=) è ciò che una questione aggiunge a una macchina: servizi di sistema, servizi
+di Guix Home, pacchetti. Una macchina è una lista di pezzi stesa su un sistema di base. I pezzi
+sono valori, e si compongono con lo Scheme di tutti i giorni: una procedura che prende argomenti e
+restituisce un pezzo, come ~(corporate-ca)~, è un pezzo parametrico.
+
+In WSL il kernel, i driver e la rete li dà Windows: la macchina non dichiara né bootloader, né
+kernel, né firmware. Lo fa =wsl-os= di Guix, che porta anche il programma che avvia shepherd quando
+WSL apre la distribuzione.
+
+#+begin_src sh
+make check        # valuta la macchina e ne calcola la derivazione, senza costruirla
+make image        # l'immagine WSL2
+make reconfigure  # dentro arriccio: applica questo clone
+make lock         # aggiorna Guix all'ultimo commit
+#+end_src

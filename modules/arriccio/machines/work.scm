@@ -12,6 +12,7 @@
   #:use-module (arriccio piece)
   #:use-module (arriccio pieces base)
   #:use-module (arriccio pieces corporate-ca)
+  #:use-module (arriccio pieces intonaco)
   #:export (work
             %user))
 
@@ -22,7 +23,8 @@
 
 (define %pieces
   (list base
-        (corporate-ca)))
+        (corporate-ca)
+        intonaco))
 
 (define work
   (operating-system
