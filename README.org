@@ -15,7 +15,7 @@ L'arriccio è lo strato di calce grezza che si stende sui mattoni prima dell'int
 | Come ottengo l'immagine per WSL?         | =guix system image=           | =make image=, e la CI             | c'è, da provare |
 | Dove stanno i miei attrezzi?             | =home-environment=            | =home.scm=                        | c'è             |
 | Come si dice una questione una volta sola? | un tipo di servizio, con le sue estensioni | =modules/arriccio/home/services/= | c'è |
-| Come un progetto ha il suo ambiente?     | un manifest, =guix shell=     |                                   | manca           |
+| Come un progetto ha il suo ambiente?     | un manifest, =guix shell=     | =manifest.scm=, =.envrc=          | c'è             |
 | Dove metto i pacchetti che Guix non ha?  | moduli di pacchetti           | =modules/arriccio/packages/=      | c'è             |
 | Come arrivano su un'altra macchina?      | un channel                    | =.guix-channel=                   | c'è             |
 | Come mi fido della rete aziendale?       | un certificato fra le autorità |                                   | manca           |
@@ -78,6 +78,16 @@ Due limiti, che sono di Guix:
 - i servizi di sistema e quelli della home sono due famiglie. Una questione che tocca entrambi si
   scrive in due posti;
 - un progetto ha solo pacchetti e variabili (=guix shell=), non servizi.
+
+* Un progetto
+
+Un progetto dice quali attrezzi vuole in un =manifest.scm=, e =guix shell -m manifest.scm= glieli
+dà. Con direnv, che la home installa, basta entrare nella cartella: il file =.envrc= contiene una
+riga sola, e la prima volta si autorizza con =direnv allow=. Vale nella shell e in Emacs.
+
+Arriccio stesso è il primo esempio: i suoi =manifest.scm= e =.envrc= sono quelli da copiare,
+cambiando i nomi. Gli attrezzi vengono dallo stesso Guix della macchina, quindi non c'è niente da
+scaricare due volte. Che cosa fare con quegli attrezzi resta nel =Makefile= del progetto.
 
 * I pacchetti miei
 
