@@ -1,6 +1,0 @@
-# certificates of the local network (see arriccio/pieces/corporate-ca.scm)
-/local/
-
-# what make builds
-/_build/
-/_site/
