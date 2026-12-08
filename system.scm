@@ -5,6 +5,8 @@
 ;;; reads, `make reconfigure` applies it to the machine that is running.
 
 (use-modules (gnu)
+             (gnu home)
+             (gnu services guix)
              (gnu system images wsl2)
              (gnu packages package-management)
              (guix channels)
@@ -18,6 +20,10 @@
 ;; The Guix inside the machine is the one the machine was built from: same channels, same
 ;; commits. `guix shell` in a project then draws from the same world, with nothing to pull.
 (define %channels (load "channels-lock.scm"))
+
+;; The user's home is a value of its own, in home.scm. The machine deploys it when it starts
+;; and at every reconfigure: there is no `guix home reconfigure` to run apart.
+(define %home (load "home.scm"))
 
 ;;;
 ;;; What WSL imposes.
@@ -101,7 +107,7 @@
                               "%wheel ALL=(ALL) NOPASSWD: ALL\n")))
 
   ;; Only what it takes to clone this repository and apply it. One's own tools belong to the
-  ;; home, a language's tools to the project that uses it.
+  ;; home (home.scm), a language's tools to the project that uses it.
   (packages (append (specifications->packages '("git" "make" "curl" "nss-certs"))
                     %base-packages))
 
@@ -110,6 +116,8 @@
                   (guix-configuration
                    (channels %channels)
                    (guix (guix-for-channels %channels))))
+         (service guix-home-service-type
+                  `((,%user ,%home)))
          (simple-service 'wsl-conf etc-service-type
                          `(("wsl.conf" ,wsl.conf)))
          (service special-files-service-type

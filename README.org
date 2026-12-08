@@ -13,9 +13,10 @@ L'arriccio è lo strato di calce grezza che si stende sui mattoni prima dell'int
 | Quale Guix, e come lo fisso?             | i channel, =guix time-machine= | =channels.scm=, =channels-lock.scm= | c'è             |
 | Com'è fatta la macchina?                 | =operating-system=            | =system.scm=                      | c'è             |
 | Come ottengo l'immagine per WSL?         | =guix system image=           | =make image=, e la CI             | c'è, da provare |
-| Dove stanno i miei attrezzi?             | =home-environment=            |                                   | manca           |
+| Dove stanno i miei attrezzi?             | =home-environment=            | =home.scm=                        | c'è             |
+| Come si dice una questione una volta sola? | un tipo di servizio, con le sue estensioni | =modules/arriccio/home/services/= | c'è |
 | Come un progetto ha il suo ambiente?     | un manifest, =guix shell=     |                                   | manca           |
-| Come una cosa mia entra nel mondo?       | un channel                    |                                   | manca           |
+| Come una cosa mia arriva su altre macchine? | un channel                 |                                   | manca           |
 | Come mi fido della rete aziendale?       | un certificato fra le autorità |                                   | manca           |
 
 Ogni riga che manca si aggiunge quando serve, una alla volta, e porta con sé il suo file.
@@ -45,6 +46,40 @@ un linguaggio nel progetto che lo usa.
 | =make reconfigure= | da dentro la macchina, le applica questo clone         |
 | =make lock=        | porta Guix all'ultimo commit (poi si committa il lock) |
 
+* La home
+
+=home.scm= è un solo valore, un =home-environment=: la lista dei servizi dell'utente. La stende la
+macchina, all'avvio e a ogni =make reconfigure=. In WSL il sistema è sottile e il lavoro sta qui.
+
+* Comporre
+
+Per comporre Guix offre una cosa sola: il tipo di servizio. Una questione è un tipo di servizio
+che dichiara quali altri servizi estende. Una home è una lista di servizi, e Guix li ripiega
+insieme. L'ordine non conta, nessuno sovrascrive nessuno, e due servizi che vogliono lo stesso
+file danno errore.
+
+I due tipi che ci sono mostrano il modo:
+
+- =home-tmux-service-type= :: il suo valore è una lista di frammenti, e =tmux.conf= li include
+  tutti. Nessuno scrive =tmux.conf= a mano.
+- =home-intonaco-service-type= :: mette l'editor nel profilo ed estende tmux con il suo frammento
+  e i colori di Ocra. Non sa come è fatto =tmux.conf=, e tmux non sa che Intonaco esiste.
+
+Chi vuole aggiungere qualcosa di suo a tmux fa lo stesso, in =home.scm=:
+
+#+begin_src scheme
+(simple-service 'my-tmux home-tmux-service-type
+                (list (local-file "tmux.conf")))
+#+end_src
+
+Due limiti, che sono di Guix:
+
+- i servizi di sistema e quelli della home sono due famiglie. Una questione che tocca entrambi si
+  scrive in due posti;
+- un progetto ha solo pacchetti e variabili (=guix shell=), non servizi.
+
+Il pacchetto di Intonaco per ora sta qui, in =modules/arriccio/packages/=, fissato a un commit.
+
 * L'immagine per WSL
 
 Ogni push su =main= costruisce l'immagine e la pubblica come release. Per importarla, in
@@ -59,7 +94,8 @@ L'immagine è /avviabile/ se, dopo questi due comandi:
 
 1. si apre una shell come utente =avit=;
 2. =herd status= elenca il demone di Guix fra i servizi avviati;
-3. =guix describe= mostra il commit di =channels-lock.scm=.
+3. =guix describe= mostra il commit di =channels-lock.scm=;
+4. =intonaco= parte, e =~/.config/tmux/tmux.conf= esiste.
 
-La CI controlla che l'immagine si costruisca, non che parta: questi tre punti vanno provati a
-mano su Windows.
+La CI controlla che l'immagine si costruisca, non che parta: questi quattro punti vanno provati
+a mano su Windows.

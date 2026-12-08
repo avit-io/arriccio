@@ -13,18 +13,18 @@ lock:
 
 # Evaluate the machine and compute its derivation, without building it.
 check:
-	$(TM) system build -d --no-grafts system.scm
+	$(TM) system build -d --no-grafts -L modules system.scm
 
 # The WSL2 image, in _build/arriccio-wsl2.tar.gz, ready for `wsl --import`.
 image:
 	mkdir -p _build
 	cp -L --no-preserve=mode \
-	  "$$($(TM) system image -t wsl2 system.scm)" _build/arriccio-wsl2.tar.gz
+	  "$$($(TM) system image -t wsl2 -L modules system.scm)" _build/arriccio-wsl2.tar.gz
 	cd _build && sha256sum arriccio-wsl2.tar.gz > arriccio-wsl2.tar.gz.sha256
 
 # Inside the running machine: apply this checkout to it.
 reconfigure:
-	sudo $(TM) system reconfigure --no-bootloader system.scm
+	sudo $(TM) system reconfigure --no-bootloader -L modules system.scm
 
 clean:
 	rm -rf _build
