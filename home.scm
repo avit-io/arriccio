@@ -10,9 +10,16 @@
 ;;;                   (list (local-file "tmux.conf")))
 
 (use-modules (gnu home)
+             (gnu home services)
              (gnu services)
              (arriccio home services intonaco))
 
 (home-environment
   (services
-   (list (service home-intonaco-service-type))))
+   (list (service home-intonaco-service-type)
+
+         ;; The packages of arriccio, by name, from any directory: `guix shell intonaco`.
+         ;; They are read from the clone, so that a package added there is there at once.
+         (simple-service 'arriccio-packages
+                         home-environment-variables-service-type
+                         '(("GUIX_PACKAGE_PATH" . "$HOME/arriccio/modules"))))))

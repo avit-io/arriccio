@@ -16,7 +16,8 @@ L'arriccio è lo strato di calce grezza che si stende sui mattoni prima dell'int
 | Dove stanno i miei attrezzi?             | =home-environment=            | =home.scm=                        | c'è             |
 | Come si dice una questione una volta sola? | un tipo di servizio, con le sue estensioni | =modules/arriccio/home/services/= | c'è |
 | Come un progetto ha il suo ambiente?     | un manifest, =guix shell=     |                                   | manca           |
-| Come una cosa mia arriva su altre macchine? | un channel                 |                                   | manca           |
+| Dove metto i pacchetti che Guix non ha?  | moduli di pacchetti           | =modules/arriccio/packages/=      | c'è             |
+| Come arrivano su un'altra macchina?      | un channel                    | =.guix-channel=                   | c'è             |
 | Come mi fido della rete aziendale?       | un certificato fra le autorità |                                   | manca           |
 
 Ogni riga che manca si aggiunge quando serve, una alla volta, e porta con sé il suo file.
@@ -78,7 +79,33 @@ Due limiti, che sono di Guix:
   scrive in due posti;
 - un progetto ha solo pacchetti e variabili (=guix shell=), non servizi.
 
-Il pacchetto di Intonaco per ora sta qui, in =modules/arriccio/packages/=, fissato a un commit.
+* I pacchetti miei
+
+Arriccio è anche il posto dove stanno i pacchetti che Guix non ha, e quelli propri: Intonaco è il
+primo. Un pacchetto è un file in =modules/arriccio/packages/=, scritto come quelli di Guix, che
+esporta il suo nome.
+
+Dentro la macchina si usano per nome, da qualunque cartella:
+
+#+begin_src sh
+guix shell intonaco
+#+end_src
+
+Funziona perché la home indica a Guix la cartella =~/arriccio/modules=: i pacchetti vengono letti
+dal clone, e uno appena aggiunto c'è subito, senza aggiornare niente. Per questo il clone deve
+stare in =~/arriccio=.
+
+Su un'altra macchina arriccio si aggiunge come channel, in =~/.config/guix/channels.scm=:
+
+#+begin_src scheme
+(cons (channel
+       (name 'arriccio)
+       (url "https://github.com/avit-io/arriccio"))
+      %default-channels)
+#+end_src
+
+Arriccio non fissa sé stesso come channel nella propria macchina: sarebbe sempre indietro di un
+commit rispetto al clone.
 
 * L'immagine per WSL
 

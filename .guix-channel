@@ -1,0 +1,4 @@
+;; Arriccio is also a channel: the modules under modules/ are what it offers.
+(channel
+ (version 0)
+ (directory "modules"))
