@@ -1,0 +1,73 @@
+/* Arriccio's site, in Ocra's colours (bottega/lisp/bottega-ocra.eld): the plaster for the page,
+   the ink for the text; in the dark, Ocra in the dark, not black. */
+
+:root {
+  --surface: #efe0b4;
+  --surface-sunken: #e4d094;
+  --surface-lead: #d5dfe7;
+  --ink: #15130f;
+  --ink-muted: #594c33;
+  --line: #15130f2e;
+  --focus: #6e4f12;
+  --selection: #d6b866;
+  --syn-comment: #62553a;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #2a2418;
+    --surface-sunken: #201b11;
+    --surface-lead: #1d2a35;
+    --ink: #efe0b4;
+    --ink-muted: #b5a57e;
+    --line: #efe0b42e;
+    --focus: #f2d37a;
+    --selection: #5a4b2a;
+    --syn-comment: #a6977a;
+  }
+  /* The logo is drawn in the light ink: in the dark it becomes the dark ink. */
+  img[src$="logo-page.svg"] { filter: invert(1) sepia(0.45) brightness(0.95); }
+}
+
+html { background: var(--surface); color: var(--ink); }
+body {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+  font: 1.05rem/1.6 Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif;
+}
+::selection { background: var(--selection); }
+
+h1.title { font-size: 2.4rem; text-align: center; margin: 0 0 1.5rem; letter-spacing: 0.02em; }
+h2 { font-size: 1.45rem; margin-top: 2.6rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--line); }
+h3 { font-size: 1.15rem; margin-top: 1.8rem; }
+
+a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+code, pre, kbd { font-family: "Iosevka", "JetBrains Mono", ui-monospace, monospace; font-size: 0.9em; }
+code { background: var(--surface-sunken); padding: 0.05em 0.3em; border-radius: 3px; }
+pre {
+  background: var(--surface-sunken);
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+  border-radius: 4px;
+  line-height: 1.45;
+}
+pre code { background: none; padding: 0; }
+.org-src-container { margin: 1rem 0; }
+
+table { border-collapse: collapse; margin: 1.2rem 0; width: 100%; font-size: 0.95em; }
+th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); }
+thead th { background: var(--surface-lead); }
+
+blockquote {
+  margin: 1.4rem 0;
+  padding: 0.6rem 1rem;
+  border-left: 3px solid var(--ink-muted);
+  background: var(--surface-sunken);
+}
+dt { font-weight: bold; margin-top: 0.8rem; }
+dd { margin-left: 1.2rem; }

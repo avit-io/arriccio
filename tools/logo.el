@@ -238,12 +238,24 @@
       (princ (format "<circle cx=\"%s\" cy=\"%s\" r=\"1.3\"/>\n" (logo--tenth (car p)) (logo--tenth (cdr p)))))
     (princ "</g>\n</svg>\n")))
 
-(when noninteractive
-  (mapc #'byte-compile '(logo--random logo--sqr logo--on-front-face logo--on-side-face logo--on-top-face
-                         logo--bricks logo--grain logo--edge logo--sinopia logo--wall logo--cross
-                         logo--in-board logo--near-board-rim logo--segment-distance logo--float
-                         logo--floor-tiles logo--wall-shadow logo--darkness logo--stipple))
-  (let ((dots (logo--stipple 400000)))
+(defconst logo--hot
+  '(logo--random logo--sqr logo--on-front-face logo--on-side-face logo--on-top-face
+    logo--bricks logo--grain logo--edge logo--sinopia logo--wall logo--cross
+    logo--in-board logo--near-board-rim logo--segment-distance logo--float
+    logo--floor-tiles logo--wall-shadow logo--darkness logo--stipple)
+  "What runs 400000 times: compiled, it takes seconds instead of a minute.")
+
+(defun logo-dots ()
+  "The dots of the logo."
+  (mapc #'byte-compile logo--hot)
+  (logo--stipple 400000))
+
+;; Run as a program (emacs --batch -l tools/logo.el); tools/site.el loads it as a library and sets
+;; this to nil first.
+(defvar logo-main t)
+
+(when (and noninteractive logo-main)
+  (let ((dots (logo-dots)))
     (princ (if (equal command-line-args-left '("page"))
                (logo-svg dots nil "#15130f")   ; the ink of light Ocra
              (logo-svg dots "#fff" "#111"))))

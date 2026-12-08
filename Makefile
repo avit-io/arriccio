@@ -6,7 +6,7 @@ LOCK     = channels-lock.scm
 TM       = $(GUIX) time-machine -C $(LOCK) --
 OS       = '(@ (arriccio machines $(MACHINE)) $(MACHINE))'
 
-.PHONY: lock check image reconfigure clean
+.PHONY: lock check image reconfigure site logo clean
 
 # Pin channels.scm to today's commits. Run it to update, then commit channels-lock.scm.
 lock:
@@ -32,5 +32,12 @@ image: | $(LOCK)
 reconfigure: | $(LOCK)
 	sudo $(TM) system reconfigure --no-bootloader -L modules -e $(OS)
 
+# The site, from README.org and doc/*.org, in _site/. Any Emacs with Org will do.
+site:
+	emacs --batch -l tools/site.el
+
+logo:
+	emacs --batch -l tools/logo.el > logo.svg
+
 clean:
-	rm -rf _build
+	rm -rf _build _site
