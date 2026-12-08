@@ -1,0 +1,39 @@
+# `make check` on every pull request: the machine is evaluated and its derivation computed, at
+# the revisions channels-lock.scm names. Nothing is built and nothing is published.
+name: check
+
+on:
+  pull_request:
+    paths-ignore:
+      - '*.org'
+      - 'doc/**'
+      - 'logo.svg'
+      - 'tools/**'
+      - '.github/workflows/site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Ubuntu's Guix (1.4) is only the bootstrap, as in image.yml.
+      - name: install Guix
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq guix
+          for key in ci.guix.gnu.org bordeaux.guix.gnu.org; do
+            sudo guix archive --authorize < /usr/share/guix/$key.pub
+          done
+
+      - name: check
+        run: make check
