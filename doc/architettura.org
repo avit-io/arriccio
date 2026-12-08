@@ -9,6 +9,7 @@ channels.scm             da dove viene Guix
 channels-lock.scm        a quale commit (make lock)
 modules/arriccio/
   piece.scm              il record <piece>
+  machine.scm            una macchina: una base, un utente, dei pezzi
   wsl.scm                la base per WSL2
   pieces/                base, corporate-ca, intonaco
   packages/intonaco.scm  intonaco, impacchettato per Guix
@@ -18,25 +19,55 @@ tools/logo.el            il logo, a puntini come quelli di bottega e intonaco
 tools/site.el            il sito, dai file org (make site)
 #+end_example
 
+* La macchina
+
+Una macchina è fatta di tre cose, e =machine.scm= è l'unico punto che sa metterle insieme:
+
+- la base :: come parte il sistema. Oggi ce n'è una, quella per WSL (=wsl.scm=).
+- l'utente :: l'unico account della macchina. È della macchina, non della base.
+- i pezzi :: tutto il resto.
+
+Per questo un file in =machines/= contiene solo quelle tre cose:
+
+#+begin_src scheme
+(define work
+  (machine
+   #:base (wsl-operating-system #:login %user
+                                #:host-name "arriccio"
+                                #:timezone "Europe/Rome")
+   #:user %user
+   #:pieces (list base (corporate-ca) intonaco)))
+#+end_src
+
+L'utente compare due volte perché sono due fatti diversi: la macchina ha quell'account, e WSL deve
+sapere in chi trasformarsi dopo l'avvio.
+
 * I pezzi
 
-Un /pezzo/ (=piece=) è ciò che una questione aggiunge a una macchina: servizi di sistema, servizi
-di Guix Home, pacchetti. Una macchina è una lista di pezzi stesa su un sistema di base.
+Un /pezzo/ (=piece=) è ciò che una questione aggiunge a una macchina: pacchetti, servizi di
+sistema, servizi di Guix Home. I servizi di Guix Home di tutti i pezzi diventano la home
+dell'utente, e la stende il sistema stesso a ogni avvio e a ogni =make reconfigure=: non c'è un
+=guix home reconfigure= da lanciare a parte.
 
 | pezzo          | che cosa aggiunge                                         |
 |----------------+-----------------------------------------------------------|
 | =base=         | git, make, curl, i certificati pubblici                   |
 | =corporate-ca= | ogni =.pem= di =local/ca/= fra le autorità di sistema     |
-| =intonaco=     | l'editor                                                  |
+| =intonaco=     | l'editor, e nella home il =tmux.conf= che lo collega      |
 
 I pezzi sono valori Scheme, e si compongono come tali: una procedura che restituisce un pezzo,
 come =(corporate-ca)=, è un pezzo con parametri.
 
-La macchina di lavoro (=machines/work.scm=) parte dalla base WSL di arriccio (=wsl.scm=). In WSL il
-kernel, i driver, la rete e il disco li dà Windows, quindi non si dichiarano. Quello che serve è un
-modo di partire: WSL non avvia il sistema, apre una shell. Per questo la shell di root è il
-programma di avvio di Guix (=wsl-boot-program=), che fa partire shepherd e poi apre la shell
-dell'utente.
+* La base per WSL
+
+La macchina di lavoro parte dalla base WSL di arriccio (=wsl.scm=), che contiene solo ciò che WSL
+impone. In WSL il kernel, i driver, la rete e il disco li dà Windows, quindi non si dichiarano.
+Quello che serve è un modo di partire: WSL non avvia il sistema, apre una shell. Per questo la
+shell di root è il programma di avvio di Guix (=wsl-boot-program=), che fa partire shepherd e poi
+apre la shell dell'utente.
+
+Anche il =sudo= senza password sta nella base: l'utente non ha password e root non può entrare,
+perché il confine è la sessione di Windows. È una regola di WSL, non dell'utente.
 
 La base è di arriccio, e non quella di Guix (=make-wsl-os=), perché quella è cambiata più volte, e
 oggi fa entrare WSL direttamente come utente: il programma di avvio non parte, e con lui nemmeno il
@@ -56,13 +87,10 @@ I pacchetti di Emacs vengono da Guix, cercati per nome. Se Guix non ha =emacs-tr
 suo hash; per aggiornarli si cambia il commit e si ricalcola l'hash con
 =guix hash -x --serializer=nar <clone>=.
 
-Il frammento per tmux, finché arriccio non ha Guix Home, si include a mano in
-=~/.config/tmux/tmux.conf=:
-
-#+begin_src conf
-source-file /run/current-system/profile/share/intonaco/tmux/intonaco.conf
-source-file /run/current-system/profile/share/intonaco/tmux/ocra.conf
-#+end_src
+Il pezzo =intonaco= mette nella home =~/.config/tmux/tmux.conf=, che include il frammento per tmux
+e i colori di Ocra. Quel file è di arriccio e viene riscritto: le aggiunte personali vanno in
+=~/.config/tmux/local.conf=, che =tmux.conf= include se esiste. Un =tmux.conf= scritto a mano che
+c'era già viene messo da parte da Guix Home, non cancellato.
 
 * Al posto del flake
 

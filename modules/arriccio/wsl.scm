@@ -5,6 +5,9 @@
 ;;; init, it opens a shell. So root's shell is Guix's `wsl-boot-program`, which starts shepherd
 ;;; and then opens a login shell as the user.
 ;;;
+;;; Only what WSL imposes is here. The user's account is not: it belongs to the machine (see
+;;; arriccio machine), and this base is only told its name, to know whom to log in as.
+;;;
 ;;; This is arriccio's own and not Guix's make-wsl-os, which has changed shape over time
 ;;; (wsl-os before) and today makes WSL log in as the user directly, so that the boot program,
 ;;; and with it shepherd and the Guix daemon, never runs. Only wsl-boot-program comes from Guix.
@@ -53,8 +56,9 @@
                              "generateHosts=true\ngenerateResolvConf=true\n\n"
                              "[interop]\nenabled=true\nappendWindowsPath=true\n")))
 
-(define* (wsl-operating-system #:key user host-name (timezone "Etc/UTC"))
-  "An operating system for WSL2 whose login is USER, a member of wheel."
+(define* (wsl-operating-system #:key login host-name (timezone "Etc/UTC"))
+  "An operating system for WSL2 that, once started, opens a shell as LOGIN. The account
+itself is not made here: the machine built on this base must have it."
   (operating-system
     (host-name host-name)
     (timezone timezone)
@@ -71,16 +75,13 @@
                           (mount-point "/")
                           (type "ext4")
                           (check? #f))))
-    (users (cons* (user-account
-                   (name user)
-                   (group "users")
-                   (supplementary-groups '("wheel")))
-                  (user-account
-                   (inherit %root-account)
-                   (shell (wsl-boot-program user)))
-                  %base-user-accounts))
+    (users (cons (user-account
+                  (inherit %root-account)
+                  (shell (wsl-boot-program login)))
+                 %base-user-accounts))
     ;; Root cannot log in (its shell is the boot program) and the user has no password: the
-    ;; Windows session is the boundary, so wheel needs none.
+    ;; Windows session is the boundary, so wheel needs none. This is WSL's rule, which is why
+    ;; it is here and not with the account.
     (sudoers-file
      (plain-file "sudoers"
                  (string-append (plain-file-content %sudoers-specification)
