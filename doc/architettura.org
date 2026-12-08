@@ -9,6 +9,7 @@ channels.scm             da dove viene Guix
 channels-lock.scm        a quale commit (make lock)
 modules/arriccio/
   piece.scm              il record <piece>
+  wsl.scm                la base per WSL2
   pieces/                base, corporate-ca, intonaco
   packages/intonaco.scm  intonaco, impacchettato per Guix
   machines/work.scm      la macchina di lavoro
@@ -31,9 +32,15 @@ di Guix Home, pacchetti. Una macchina è una lista di pezzi stesa su un sistema 
 I pezzi sono valori Scheme, e si compongono come tali: una procedura che restituisce un pezzo,
 come =(corporate-ca)=, è un pezzo con parametri.
 
-La macchina di lavoro (=machines/work.scm=) parte da =wsl-os=, il sistema per WSL che Guix fornisce
-già: in WSL il kernel, i driver e la rete li dà Windows, quindi non si dichiarano né bootloader né
-kernel. =wsl-os= porta anche il programma che avvia shepherd quando WSL apre la distribuzione.
+La macchina di lavoro (=machines/work.scm=) parte dalla base WSL di arriccio (=wsl.scm=). In WSL il
+kernel, i driver, la rete e il disco li dà Windows, quindi non si dichiarano. Quello che serve è un
+modo di partire: WSL non avvia il sistema, apre una shell. Per questo la shell di root è il
+programma di avvio di Guix (=wsl-boot-program=), che fa partire shepherd e poi apre la shell
+dell'utente.
+
+La base è di arriccio, e non quella di Guix (=make-wsl-os=), perché quella è cambiata più volte, e
+oggi fa entrare WSL direttamente come utente: il programma di avvio non parte, e con lui nemmeno il
+demone di Guix.
 
 * Intonaco
 
