@@ -1,0 +1,52 @@
+# The WSL2 image of the work machine, built at the revisions channels-lock.scm names and
+# published as a release: https://github.com/avit-io/arriccio/releases/latest
+# It runs at every push on main, and by hand from Actions → image → Run workflow.
+name: image
+
+on:
+  push:
+    branches: [main]
+    # The documentation does not change the image.
+    paths-ignore:
+      - '*.org'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: image
+  cancel-in-progress: true
+
+jobs:
+  wsl2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Ubuntu's Guix (1.4) is only the bootstrap: `make` runs everything through
+      # `guix time-machine`, at the pinned revision.
+      - name: install Guix
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq guix
+          for key in ci.guix.gnu.org bordeaux.guix.gnu.org; do
+            sudo guix archive --authorize < /usr/share/guix/$key.pub
+          done
+
+      - name: check
+        run: make check
+
+      - name: image
+        run: make image
+
+      - name: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="wsl2-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          gh release create "$tag" \
+            _build/arriccio-wsl2.tar.gz _build/arriccio-wsl2.tar.gz.sha256 \
+            --title "$tag" \
+            --notes "WSL2 image of the work machine, at ${GITHUB_SHA}. See the README to import it."
