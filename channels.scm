@@ -1,0 +1,14 @@
+;;; channels.scm — what arriccio is built from, unpinned.
+;;;
+;;; This is the manifest, like the inputs of a flake. The pinned version is
+;;; channels-lock.scm, written by `make lock`: every build uses that one.
+
+(list (channel
+       (name 'guix)
+       (url "https://codeberg.org/guix/guix.git")
+       (branch "master")
+       (introduction
+        (make-channel-introduction
+         "9edb3f66fd807b096b48283debdcddccfea34bad"
+         (openpgp-fingerprint
+          "BBB0 2DDF 2CEA F6A8 0D1D  E643 A2A0 6DF2 A33A 54FA")))))
