@@ -1,0 +1,5 @@
+# what belongs to one machine only, such as a company network's certificate
+/local/
+
+# what make builds
+/_build/
