@@ -118,7 +118,12 @@ eval "$(envrc-fragments)"
 Entrando nella cartella si hanno gli attrezzi e le variabili; uscendo, non più. L'ingresso non
 installa e non scrive niente.
 
-Le due righe di =.envrc= diventano una, =use profile=, se la home dà a direnv questa funzione:
+Arriccio stesso è un progetto così: i suoi =manifest.scm= e =.envrc= sono i più semplici che ci
+siano, e sono quelli da copiare.
+
+La home di arriccio installa direnv (=home-direnv-service-type=) e gli dà una funzione, =use
+profile=, con cui le due righe di =.envrc= diventano una. Chi ha direnv da un'altra home la può
+mettere nella sua libreria:
 
 #+begin_src sh
 use_profile() {

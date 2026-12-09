@@ -431,7 +431,7 @@ modules/arriccio/
 | parte                                          | stato                                |
 |------------------------------------------------+--------------------------------------|
 | la macchina, e l'immagine per WSL              | c'è, da provare su Windows           |
-| la home, con tmux e l'editor                   | c'è                                  |
+| la home, con tmux, direnv e l'editor           | c'è                                  |
 | il codice che costruisce come codice normale   | c'è, su un pacchetto                 |
 | la scala del progetto                          | c'è, provata: vedi sotto             |
 | =machine= e la lista della home come valori    | da scrivere                          |
