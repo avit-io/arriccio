@@ -21,7 +21,7 @@ decisione, le conseguenze, e ciò che è stato scartato.
 | [[file:0006-pacchetti-che-mancano.org][0006]] | I pacchetti che Guix non ha                                      | proposta  |
 | [[file:0007-fiducia-e-segreti.org][0007]] | Fiducia e segreti                                                | proposta  |
 | [[file:0008-shell.org][0008]] | La shell di login fa l'ambiente, quella interattiva è a scelta   | proposta  |
-| [[file:0009-convivenza-con-nix.org][0009]] | Nix resta dentro la macchina, e si ritira per gradi              | proposta  |
+| [[file:0009-convivenza-con-nix.org][0009]] | Prima Guix è l'ospite, poi lo diventa Nix                       | proposta  |
 
 * Cosa ha insegnato Nix, e dove è finito
 
