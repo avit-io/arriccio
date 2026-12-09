@@ -449,6 +449,24 @@ sistema.
 | direnv entra nel progetto: attrezzi dal profilo, variabili dai frammenti         | regge |
 | l'ingresso non scrive niente nella cartella del progetto                         | regge |
 | i sostituti di Guix arrivano dietro un proxy che apre il TLS, senza configurarlo | regge |
+| l'editor costruito da Guix attraverso la cucitura è identico, file per file, a quello ottenuto chiamando la procedura a mano | regge |
+| la home si costruisce; =tmux.conf= contiene solo le righe di inclusione          | regge |
+| la macchina si valuta al Guix fissato                                            | *si rompe*: vedi sotto |
+
+** Dove si è rotto
+
+Per valutare la macchina Guix deve prendere sé stesso al commit di =channels-lock.scm=, dal
+repository che il channel nomina. Dalla rete su cui è stata fatta la prova quel repository non
+risponde: la connessione si apre e resta appesa, anche con gli attrezzi della macchina ospite.
+Un suo mirror risponde.
+
+Non è un difetto del disegno, ma lo riguarda: *l'indirizzo di un channel è un fatto della
+rete in cui si è*, e una rete aziendale può non raggiungerlo. Va deciso dove si dice un mirror:
+il commit resta lo stesso, quindi la macchina resta la stessa. È una personalizzazione, e il
+suo posto naturale è lo strato privato.
+
+Non è stato provato, di conseguenza: il build della macchina e dell'immagine, e il Guix fissato
+(tutte le prove sopra usano un Guix 1.5 di qualche mese più vecchio di quello del lock).
 
 ** Cosa è ancora fuso, e va separato
 

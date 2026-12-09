@@ -2,7 +2,7 @@
 #+language: it
 
 - Stato :: accettata
-- Prova :: Intonaco, in =modules/arriccio/packages/intonaco.scm=
+- Prova :: Intonaco, in =modules/arriccio/packages/intonaco.scm=: costruito da Guix, dà lo stesso albero della procedura chiamata a mano
 
 * Contesto
 

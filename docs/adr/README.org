@@ -50,3 +50,6 @@ decisione, le conseguenze, e ciò che è stato scartato.
 - Una cache di sostituti per i pacchetti propri: oggi sono pochi e si costruiscono in pochi
   minuti. Si decide quando un secondo utente la rende necessaria.
 - Docker dentro WSL con shepherd al posto di systemd: =docker-service-type= c'è, va provato.
+- L'indirizzo dei channel: da una rete aziendale il repository di Guix può non rispondere, e la
+  macchina non si valuta. Serve un posto dove dire un mirror senza cambiare il commit; con
+  ogni probabilità lo strato privato (0002, 0005).
