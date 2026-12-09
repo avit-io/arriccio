@@ -108,6 +108,7 @@ comodità.
 | il servizio di una questione | dire cosa installare, e quali frammenti dare a quali attrezzi  | non possiede nessun file                          |
 | un manifest              | dire quali pacchetti vanno insieme in un progetto                  | non definisce niente                              |
 | il lettore dei frammenti | leggere i frammenti di un profilo, e dichiarare dove si cercano    | non sa quali frammenti esistono                   |
+| la home che ospita direnv | dare a un progetto una riga, =use profile=                        | non sa di frammenti né di manifest: chiama il lettore |
 | la macchina              | dire com'è il sistema, e stendere la home che riceve               | non sa cosa c'è nella home                        |
 | un modulo di build       | fare ciò che un pacchetto fa per costruirsi                        | non sa niente di Guix                             |
 | lo strato privato        | aggiungere                                                         | non modifica, non parametrizza                    |
@@ -137,6 +138,7 @@ condividono, scritto una volta.
 |--------------------------------------+-------------------------------------------------------|
 | un attrezzo e chi lo estende         | un frammento è un file nella lingua dell'attrezzo     |
 | i frammenti di progetto e il lettore | stanno in =etc/envrc.d/= del profilo                  |
+| il lettore e la home che ospita direnv | due nomi: =guix= e =envrc-fragments=                |
 | un pacchetto e il suo build          | una procedura, che riceve la cartella di output       |
 | arriccio e lo strato privato         | i nomi che arriccio esporta                           |
 
@@ -203,7 +205,8 @@ Guix entra come ospite. La macchina, la home e gli altri progetti restano come s
    =services.guix.enable = true;=
 2. Si aggiunge arriccio fra i channel dell'utente, e =guix pull=. Da quel momento le questioni
    di progetto si usano per nome.
-3. Si installa =direnv-profile=, che dà a direnv la funzione =use profile=.
+3. La home che ospita direnv gli dà la funzione =use profile=: poche righe, che di Guix conoscono
+   due nomi soli, =guix= e =envrc-fragments=.
 4. Si sceglie *un* progetto, e gli si mettono accanto i due file: =manifest.scm=, e in
    =.envrc= la riga =use profile= al posto di =use flake=.
 
@@ -311,8 +314,8 @@ di natura diversa, e ognuna resta ciò che è.
 | i comandi    | un pacchetto di programmi                       | arriccio, dove servono       |
 | le variabili | un frammento: un file nella lingua di direnv, in un pacchetto che lo mette in =etc/envrc.d/= | arriccio |
 
-A queste si aggiunge chi i frammenti li legge: =direnv-profile=, un pacchetto con la funzione
-=use profile= per direnv. È lui a dichiarare la variabile =ENVRC_PATH=, che indica la cartella
+A queste si aggiunge chi i frammenti li legge: =direnv-profile=, un pacchetto con il programma
+=envrc-fragments=. È lui a dichiarare la variabile =ENVRC_PATH=, che indica la cartella
 dei frammenti nel profilo: la dichiara chi la legge, come Emacs dichiara dove si cercano i suoi
 pacchetti.
 
@@ -446,6 +449,8 @@ sistema.
 | un frammento è un pacchetto fatto con solo =copy-build-system= e un =install-plan= | regge |
 | il profilo di un progetto espone =ENVRC_PATH=, dichiarata dal lettore            | regge |
 | due questioni che elencano entrambe il lettore non confliggono                   | regge |
+| il lettore è un programma nel profilo del progetto: niente da installare nella home | regge |
+| un manifest sbagliato, o il demone spento: direnv da solo tace; =use profile= lo dice | regge |
 | direnv entra nel progetto: attrezzi dal profilo, variabili dai frammenti         | regge |
 | l'ingresso non scrive niente nella cartella del progetto                         | regge |
 | i sostituti di Guix arrivano dietro un proxy che apre il TLS, senza configurarlo | regge |

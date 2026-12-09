@@ -1,0 +1,17 @@
+#!/bin/sh
+# envrc-fragments — says to direnv what reading a profile's fragments takes.
+#
+# It prints, for direnv to evaluate, one `source` for every file in the directories of
+# ENVRC_PATH. A fragment is thus read in the project's directory, with direnv's library at
+# hand: it can say `layout go`, or name $PWD.
+#
+#   eval "$(envrc-fragments)"
+
+IFS=:
+for directory in ${ENVRC_PATH:-}; do
+  for fragment in "$directory"/*; do
+    if [ -f "$fragment" ]; then
+      printf "watch_file '%s'\nsource '%s'\n" "$fragment" "$fragment"
+    fi
+  done
+done

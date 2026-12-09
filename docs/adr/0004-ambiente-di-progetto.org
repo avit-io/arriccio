@@ -38,7 +38,7 @@ relazione sono pacchetti distinti, ognuno con un ruolo solo:
 | gli attrezzi | i pacchetti di Guix, per nome                                       |
 | i comandi    | un pacchetto di programmi                                           |
 | le variabili | un /frammento/: un file per direnv, che un pacchetto installa in =etc/envrc.d/= |
-| il lettore   | =direnv-profile=: la funzione =use profile=, e la variabile =ENVRC_PATH= |
+| il lettore   | =direnv-profile=: il programma =envrc-fragments=, e la variabile =ENVRC_PATH= |
 
 #+begin_src scheme
 (define go
