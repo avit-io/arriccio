@@ -1,0 +1,56 @@
+#+title: 0007 — Fiducia e segreti
+#+language: it
+
+- Stato :: proposta
+
+* Contesto
+
+*La fiducia.* In una rete aziendale un proxy può aprire il TLS e firmare con una sua autorità.
+Chi non la conosce rifiuta ogni connessione. Su Nix questa autorità stava nel sistema, ma un
+ambiente di progetto portava il suo elenco di autorità e lo metteva davanti a quello del
+sistema: dentro l'ambiente la rete non funzionava. Si è corretto con una regola (se l'host ha il
+suo elenco, vince quello) e con una fila di variabili, una per ogni attrezzo che ha il suo modo
+di chiedere a chi credere.
+
+*I segreti.* Cifrati nel repository con =sops= e =age=, con la chiave ricavata dalla chiave
+SSH dell'utente: un solo segreto da portare su una macchina nuova. Un servizio utente doveva
+decifrarli all'avvio, ma dove quel servizio non girava i file restavano collegamenti verso il
+nulla. Si è passati a decifrarli quando la home viene applicata.
+
+* Decisione
+
+** La fiducia è della macchina
+
+- *Un'autorità in più è un pacchetto* che installa un certificato in =etc/ssl/certs=, e sta fra
+  i pacchetti del sistema. Guix unisce da sé tutti i certificati del profilo di sistema in
+  =/etc/ssl/certs/ca-certificates.crt=, e =/etc/profile= esporta già =SSL_CERT_DIR=,
+  =SSL_CERT_FILE= e =GIT_SSL_CAINFO=. Non c'è altro da scrivere.
+- *Un ambiente di progetto non porta autorità.* =nss-certs= non sta in nessuna lista di
+  =(arriccio envs)=, e =make check= lo verifica.
+- Gli attrezzi che non leggono quelle variabili (Node, le librerie HTTP di Python) ricevono la
+  loro dalla home, puntata allo stesso file.
+
+Il pacchetto dell'autorità aziendale sta nello strato privato (vedi 0002). Arriccio ha solo il
+posto dove si aggiunge.
+
+** I segreti si decifrano quando la home viene applicata
+
+- Stanno cifrati nello strato privato. Arriccio non ne ha.
+- Una procedura li decifra all'attivazione della home e li scrive nella cartella dell'utente,
+  leggibili solo da lui. *Non passano mai dallo store*, che è leggibile da tutti.
+- La chiave è quella SSH dell'utente, come prima.
+
+* Conseguenze
+
+- I download a contenuto fissato non controllano il certificato: è l'hash a dire se il file è
+  quello. I sostituti sono firmati. Il demone lavora quindi dietro il proxy anche prima di
+  conoscerne l'autorità; che basti in ogni caso è da provare.
+- La procedura di attivazione è codice che gira in un altro momento: passa dalla cucitura di
+  0001, che oggi sa solo chiamare un build. Le va aggiunta la chiamata senza output.
+- Un segreto nuovo vale dopo una riconfigurazione, non prima.
+
+* Scartato
+
+- /Un servizio che rende i segreti a ogni avvio./ È ciò che non ha funzionato.
+- /I segreti come file dello store./ Qualunque utente e qualunque build li leggerebbe.
+- /Una variabile per attrezzo, in ogni ambiente./ È la fila di variabili da cui si viene via.

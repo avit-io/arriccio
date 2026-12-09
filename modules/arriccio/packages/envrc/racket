@@ -1,0 +1,2 @@
+# Racket: the packages `raco pkg install` brings stay inside the project.
+export PLTUSERHOME="$PWD/.racket"

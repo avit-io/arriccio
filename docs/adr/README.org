@@ -1,0 +1,55 @@
+#+title: Decisioni di architettura
+#+language: it
+
+Arriccio nasce da qualche anno di lavoro su Nix: una libreria di ambienti per i progetti, una
+postazione WSL, una decina di pacchetti. Queste pagine dicono come le stesse questioni si
+risolvono su Guix. Non è una traduzione: ogni decisione parte da ciò che l'esperienza ha
+insegnato, e cerca la risposta che Guix dà di suo.
+
+Com'è fatto il sistema, tutto insieme, sta nel [[file:../design.org][disegno]]. Qui c'è il perché, una scelta per pagina.
+
+Ogni decisione ha la stessa forma: il contesto (cosa si faceva, e cosa è andato storto), la
+decisione, le conseguenze, e ciò che è stato scartato.
+
+| n.   | decisione                                                        | stato     |
+|------+------------------------------------------------------------------+-----------|
+| [[file:0001-guix-come-libreria.org][0001]] | Guix è una libreria Scheme, non un formato da riempire           | accettata |
+| [[file:0002-due-strati.org][0002]] | Due strati: arriccio è pubblico, la personalizzazione lo estende | proposta  |
+| [[file:0003-la-lingua-dell-attrezzo.org][0003]] | La configurazione si scrive nella lingua dell'attrezzo           | proposta  |
+| [[file:0004-ambiente-di-progetto.org][0004]] | Una questione di progetto è un manifest                          | proposta  |
+| [[file:0005-un-solo-mondo.org][0005]] | Un solo Guix, fissato dalla macchina                             | proposta  |
+| [[file:0006-pacchetti-che-mancano.org][0006]] | I pacchetti che Guix non ha                                      | proposta  |
+| [[file:0007-fiducia-e-segreti.org][0007]] | Fiducia e segreti                                                | proposta  |
+| [[file:0008-shell.org][0008]] | La shell di login fa l'ambiente, quella interattiva è a scelta   | proposta  |
+| [[file:0009-convivenza-con-nix.org][0009]] | Prima Guix è l'ospite, poi lo diventa Nix                       | proposta  |
+
+* Cosa ha insegnato Nix, e dove è finito
+
+| lezione                                                                        | decisione |
+|--------------------------------------------------------------------------------+-----------|
+| Un dato con del codice iniettato dentro non si legge e non si prova            | 0001      |
+| Il 5% di cose riservate ha tenuto privato il 95% che non lo era                | 0002      |
+| I parametri con il valore dell'azienda come default finiscono nei moduli comuni | 0002      |
+| Riscrivere la configurazione di un attrezzo come albero di opzioni si rompe a ogni versione | 0003 |
+| Gli hook d'ingresso crescono: rete, credenziali scritte su disco, installazioni | 0004      |
+| Un alias di shell non esiste fuori da quella shell: i comandi sono programmi   | 0004      |
+| I moduli che reagiscono l'uno all'altro servivano quasi solo a non duplicare   | 0004      |
+| I template marciscono: vanno valutati tutti, a ogni modifica                   | 0004, 0005 |
+| Un mondo per progetto costa: spazio, tempo di valutazione, un controllo prima di ogni aggiornamento | 0005 |
+| Sostituire un pacchetto fa ricostruire tutto ciò che ne dipende                | 0006      |
+| Una variabile che cambia loader o librerie rompe i programmi che non sono suoi | 0004, 0006 |
+| La fiducia TLS è della macchina, non dell'ambiente                             | 0007      |
+| Un segreto reso da un servizio utente non arriva dove quel servizio non gira   | 0007      |
+| Una shell che non è POSIX non legge l'ambiente scritto per le altre            | 0008      |
+
+* Questioni aperte
+
+- I binari estranei collegati dinamicamente (un assistente a riga di comando, il server remoto
+  di un editor): Guix ha =guix shell --container --emulate-fhs=, ma un contenitore sta stretto a
+  un attrezzo che deve toccare tutto. Finché non è decisa, restano a Nix (0006, 0009).
+- Una cache di sostituti per i pacchetti propri: oggi sono pochi e si costruiscono in pochi
+  minuti. Si decide quando un secondo utente la rende necessaria.
+- Docker dentro WSL con shepherd al posto di systemd: =docker-service-type= c'è, va provato.
+- L'indirizzo dei channel: da una rete aziendale il repository di Guix può non rispondere, e la
+  macchina non si valuta. Serve un posto dove dire un mirror senza cambiare il commit; con
+  ogni probabilità lo strato privato (0002, 0005).

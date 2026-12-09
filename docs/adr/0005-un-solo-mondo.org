@@ -1,0 +1,53 @@
+#+title: 0005 — Un solo Guix, fissato dalla macchina
+#+language: it
+
+- Stato :: proposta
+
+* Contesto
+
+Su Nix ogni progetto fissava il suo mondo: la libreria degli ambienti, e attraverso di lei la
+collezione dei pacchetti. Aggiornare la macchina non toccava i progetti, e ognuno restava dov'era
+finché non decideva di muoversi.
+
+È una buona proprietà, e ha un prezzo che si è visto col tempo:
+
+- tanti mondi nello store quanti progetti fermi a date diverse;
+- controlli lenti, perché ogni ambiente istanzia la sua collezione;
+- prima di ogni aggiornamento, uno script da far girare sui progetti per sapere cosa si rompe;
+- attrezzi dello stesso nome in versioni diverse nella stessa sessione di lavoro.
+
+* Decisione
+
+*C'è un solo Guix: quello di =channels-lock.scm=.* La macchina è costruita da lì, e il =guix=
+dentro la macchina è quello. Un progetto, di norma, non fissa niente: il suo manifest si risolve
+nel mondo della macchina, senza scaricare nulla.
+
+Un progetto fissa il suo mondo solo quando deve essere rifatto uguale /altrove/: in una CI, da
+un'altra persona. Allora ha il suo =channels.scm= e passa da =guix time-machine=. È
+l'eccezione, e si vede perché ha un file in più.
+
+Aggiornare è un gesto solo:
+
+| =make lock=        | porta i channel all'ultimo commit                                    |
+| =make check=       | valuta la macchina e risolve tutti i nomi delle liste degli ambienti |
+| =make reconfigure= | applica                                                              |
+
+Se qualcosa si rompe dopo, =guix system roll-back= riporta la macchina a prima, e il lock si
+ripristina con git.
+
+* Conseguenze
+
+- Un aggiornamento muove tutti i progetti insieme. È il contrario di Nix, ed è voluto: meno
+  mondi, e ciò che si rompe si vede subito, tutto in una volta, con un comando per tornare
+  indietro.
+- Un progetto che ha bisogno di un compilatore vecchio lo dice nel nome (=go@1.22=) finché Guix
+  lo tiene, e poi fissa il suo mondo.
+- Lo strato privato (vedi 0002) ha il suo lock, che nomina anche il commit di arriccio.
+- La riproducibilità nel tempo di un progetto qualunque non è garantita: lo è quella della
+  macchina, a ogni commit di arriccio. Per i progetti si sceglie caso per caso.
+
+* Scartato
+
+- /Un lock per progetto, sempre./ Dà la proprietà migliore sulla carta e i costi elencati sopra.
+  =guix time-machine= a un commit diverso, poi, non è gratuito: la prima volta costruisce Guix.
+- /Nessun lock, il Guix installato./ La macchina non sarebbe più un valore.

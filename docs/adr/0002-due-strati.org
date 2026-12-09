@@ -1,0 +1,81 @@
+#+title: 0002 — Due strati: arriccio è pubblico, la personalizzazione lo estende
+#+language: it
+
+- Stato :: proposta
+
+* Contesto
+
+Su Nix tutto stava in un repository solo, privato: la libreria degli ambienti, i pacchetti, la
+postazione, e insieme a loro l'autorità di certificazione dell'azienda, le identità, le
+credenziali, i nomi dei cluster. Le cose riservate erano poche, ma hanno tenuto privato tutto
+il resto.
+
+Erano anche sparse. Un modulo generico aveva un parametro, e il default del parametro era un
+fatto dell'azienda: i pattern dei repository privati dentro il modulo di Go, l'organizzazione
+dentro quello di Terraform. Togliere l'azienda voleva dire toccare ogni modulo.
+
+* Decisione
+
+Due strati, in due repository.
+
+- *Arriccio* è pubblico e sta in piedi da solo: una macchina di lavoro completa, senza niente
+  che riguardi un datore di lavoro. È un channel.
+- *La personalizzazione* è un altro repository, privato, che dipende da arriccio (lo dichiara
+  nel suo =.guix-channel=). La dipendenza va in un verso solo.
+
+Lo strato privato cambia la macchina solo con i mezzi che Guix ha già:
+
+1. /aggiunge servizi che estendono quelli di arriccio/: un'identità in più per git, un frammento
+   per tmux, una variabile;
+2. /eredita/ la macchina e le aggiunge pacchetti e servizi;
+3. porta i /suoi/ pacchetti e le /sue/ liste di ambienti.
+
+Arriccio non espone manopole per lui. *Un parametro la cui sola ragione è l'azienda non entra
+in arriccio*: se serve, vuol dire che manca un punto di estensione, e si aggiunge quello.
+
+Perché si possa ereditare, la macchina e la home sono valori esportati da moduli. La macchina è
+una procedura della home, perché è la macchina a stenderla:
+
+#+begin_src scheme
+;; arriccio, system.scm: l'ultima espressione
+(use-modules (gnu home) (arriccio machine) (arriccio home))
+(machine (home-environment (services home-services)))
+#+end_src
+
+#+begin_src scheme
+;; strato privato, system.scm
+(use-modules (gnu) (gnu home) (arriccio machine) (arriccio home)
+             (lavoro home) (lavoro packages))
+
+(define os
+  (machine (home-environment
+             (services (append work-services home-services)))))
+
+(operating-system
+  (inherit os)
+  (packages (cons company-ca (operating-system-packages os))))
+#+end_src
+
+* Conseguenze
+
+- Una questione che tocca i due strati (git: la base qui, l'identità di lavoro là) deve avere in
+  arriccio un servizio che si lascia estendere. È il criterio con cui si scrivono i servizi
+  (vedi 0003).
+- Sulla macchina di lavoro ci sono due cloni. Lo strato privato costruisce con
+  =-L ~/arriccio/modules -L modules=; altrove arriccio gli arriva come channel, al commit del
+  suo lock.
+- L'immagine pubblica è anche l'avvio della macchina di lavoro: si importa, si clona lo strato
+  privato, si riconfigura da lì.
+- Arriccio si costruisce da solo, in una CI pubblica. Se un giorno non ci riesce, uno strato è
+  entrato nell'altro.
+- In arriccio non compare nessun nome dell'azienda: repository, host, cluster, account. Lo
+  controlla un =grep= prima di ogni push.
+
+* Scartato
+
+- /Un repository solo, privato./ È la situazione di partenza.
+- /Moduli pubblici con parametri, e i valori dell'azienda passati da fuori./ Ogni parametro è
+  una forma che l'azienda ha dato al codice comune. Con l'estensione il codice comune non sa
+  che lo strato privato esiste.
+- /Un ramo privato di arriccio./ Due storie che divergono, e ogni modifica pubblica da portare
+  due volte.

@@ -1,0 +1,81 @@
+#+title: 0006 — I pacchetti che Guix non ha
+#+language: it
+
+- Stato :: proposta
+- Rilevato :: dicembre 2026, su Guix 1.5
+
+* Contesto
+
+Guix ha i linguaggi: Go in sei versioni, Node, Python, Erlang ed Elixir, Rust, Racket, Agda,
+Clojure, SBCL, PHP, Lua, con =gopls= e =delve=. Ha gli attrezzi della shell: direnv, nushell,
+starship, tmux, neovim, jujutsu, =sops=, =age=, =awscli=, docker, e anche =nix=.
+
+Non ha quasi niente della piattaforma:
+
+- =kubectl=, =kustomize=, =helm=, =k9s=, =stern=, =kubectx=, =kubecolor=, =kind=;
+- =terraform= e =opentofu=, =dagger=, =mage=, =cue=, =kcl=;
+- =gleam=, =idris2=; =stylua=, =prettier=, =pyright=, i server LSP di TypeScript e Terraform;
+- =azure-cli=, =dotnet=, =localstack=.
+
+Su Nix questi casi si risolvevano in due modi, e uno dei due ha fatto danni.
+
+- Un aiutante prendeva il binario di una release e lo installava: una ventina di righe per
+  attrezzo, quasi tutte uguali. Ha funzionato.
+- Un overlay sostituiva un pacchetto della collezione con una versione propria. Tutto ciò che
+  ne dipendeva si ricostruiva, e non veniva più dalla cache. È stato tolto.
+
+* Decisione
+
+Tre classi, tre trattamenti.
+
+** a. Binari statici di una release: un dato
+
+Sono quasi tutti gli attrezzi elencati sopra: programmi in Go o in Rust, un file solo. Stanno
+in una tabella, e una procedura ne fa dei pacchetti con =copy-build-system= e un
+=install-plan=. Niente fasi, niente codice di build.
+
+#+begin_src scheme
+;; modules/arriccio/packages/releases.scm
+(define-releases
+  (kubectl "1.34.2"
+           "https://dl.k8s.io/release/v~a/bin/linux/~a/kubectl"
+           (("x86_64-linux"  "amd64" "…hash…")
+            ("aarch64-linux" "arm64" "…hash…"))
+           ("kubectl"))
+  …)
+#+end_src
+
+Aggiornare un attrezzo è cambiare una versione e un hash. Quando Guix lo riceve, la riga si
+cancella.
+
+** b. Ciò che si costruisce dai sorgenti
+
+Un pacchetto come quelli di Guix, col build detto da una procedura (vedi 0001). Intonaco è il
+primo.
+
+** c. Binari estranei collegati dinamicamente, ed ecosistemi interi
+
+Un assistente a riga di comando distribuito come binario, =dotnet=, =azure-cli=. Non si
+portano ora: restano a Nix (vedi 0009). È la questione aperta più grossa.
+
+** E una regola
+
+*Un pacchetto di Guix non si sostituisce.* Una variante è un pacchetto nuovo, con un nome suo,
+che eredita dall'altro. Chi la vuole la nomina.
+
+* Conseguenze
+
+- I pacchetti della classe /a/ sono generici: stanno in arriccio, pubblici.
+- Un binario scaricato non è costruito dai sorgenti, e Guix per principio non lo farebbe. È
+  un'eccezione, chiusa in un modulo solo, e sta in un channel proprio.
+- Gli ambienti di piattaforma (vedi 0004) esistono solo dopo che la tabella è stata scritta: una
+  quindicina di righe.
+- Senza overlay non c'è modo di cambiare un attrezzo «per tutti». È il risultato voluto.
+
+* Scartato
+
+- /Il channel nonguix./ Porta un build system per binari con un piano di =patchelf=
+  dichiarativo e diversi pacchetti non liberi. È un channel di terzi da cui la macchina
+  dipenderebbe; si riconsidera se la classe /c/ lo richiede.
+- /Impacchettare tutto dai sorgenti./ Giusto per Guix, e per =kubectl= vuol dire impacchettare
+  centinaia di librerie Go.

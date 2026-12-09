@@ -12,11 +12,15 @@
 (use-modules (gnu home)
              (gnu home services)
              (gnu services)
+             (arriccio home services direnv)
              (arriccio home services intonaco))
 
 (home-environment
   (services
    (list (service home-intonaco-service-type)
+
+         ;; A project's own tools, on entering its directory.
+         (service home-direnv-service-type)
 
          ;; The packages of arriccio, by name, from any directory: `guix shell intonaco`.
          ;; They are read from the clone, so that a package added there is there at once.

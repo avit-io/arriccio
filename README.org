@@ -1,26 +1,45 @@
 #+title: Arriccio
 #+language: it
 
-Arriccio è Guix, usato con gli strumenti di Guix. Non aggiunge un suo modo di fare le cose: per
-ogni domanda mostra quale strumento di Guix risponde, con un file vero accanto.
+Arriccio è una postazione di lavoro per chi programma, scritta in file: una macchina Linux dentro
+Windows (WSL), gli attrezzi di una persona, e per ogni progetto i suoi. È Guix, usato con gli
+strumenti di Guix. Non aggiunge un suo modo di fare le cose: per ogni domanda mostra quale
+strumento di Guix risponde, con un file vero accanto.
 
 L'arriccio è lo strato di calce grezza che si stende sui mattoni prima dell'intonaco.
 
+- Com'è fatto, tutto insieme :: [[file:docs/design.org][docs/design.org]]. Si legge senza sapere niente di Guix.
+- Perché è fatto così :: [[file:docs/adr/README.org][docs/adr]], una decisione per pagina.
+
 * Le domande
 
-| domanda                                  | strumento di Guix             | qui                               | stato           |
-|------------------------------------------+-------------------------------+-----------------------------------+-----------------|
-| Quale Guix, e come lo fisso?             | i channel, =guix time-machine= | =channels.scm=, =channels-lock.scm= | c'è             |
-| Com'è fatta la macchina?                 | =operating-system=            | =system.scm=                      | c'è             |
-| Come ottengo l'immagine per WSL?         | =guix system image=           | =make image=, e la CI             | c'è, da provare |
-| Dove stanno i miei attrezzi?             | =home-environment=            | =home.scm=                        | c'è             |
-| Come si dice una questione una volta sola? | un tipo di servizio, con le sue estensioni | =modules/arriccio/home/services/= | c'è |
-| Come un progetto ha il suo ambiente?     | un manifest, =guix shell=     |                                   | manca           |
-| Dove metto i pacchetti che Guix non ha?  | moduli di pacchetti           | =modules/arriccio/packages/=      | c'è             |
-| Come arrivano su un'altra macchina?      | un channel                    | =.guix-channel=                   | c'è             |
-| Come mi fido della rete aziendale?       | un certificato fra le autorità |                                   | manca           |
+| domanda                                    | strumento di Guix                          | qui                                              | stato           |
+|--------------------------------------------+--------------------------------------------+--------------------------------------------------+-----------------|
+| Quale Guix, e come lo fisso?               | i channel, =guix time-machine=             | =channels.scm=, =channels-lock.scm=              | c'è             |
+| Com'è fatta la macchina?                   | =operating-system=                         | =system.scm=                                     | c'è             |
+| Come ottengo l'immagine per WSL?           | =guix system image=                        | =make image=, e la CI                            | c'è, da provare |
+| Dove stanno i miei attrezzi?               | =home-environment=                         | =home.scm=                                       | c'è             |
+| Come si dice una questione una volta sola? | un tipo di servizio, con le sue estensioni | =modules/arriccio/home/services/=                | c'è             |
+| Come un progetto ha il suo ambiente?       | un manifest, =guix shell=                  | =modules/arriccio/manifests.scm=                 | c'è             |
+| Come un progetto ha le sue variabili?      | un pacchetto di file, e un /search path/   | =modules/arriccio/packages/envrc.scm=, =direnv.scm= | c'è          |
+| Dove metto i pacchetti che Guix non ha?    | moduli di pacchetti                        | =modules/arriccio/packages/=                     | c'è             |
+| Come dico cosa fa un build?                | una procedura, in un modulo                | =modules/arriccio/build/=, =stage.scm=           | c'è             |
+| Come arrivano su un'altra macchina?        | un channel                                 | =.guix-channel=                                  | c'è             |
+| Come mi fido della rete aziendale?         | un certificato fra le autorità             |                                                  | manca           |
 
 Ogni riga che manca si aggiunge quando serve, una alla volta, e porta con sé il suo file.
+
+* Da dove si comincia
+
+Ci sono due modi, e non si escludono.
+
+- Su una macchina che c'è già :: Basta avere Guix, anche come ospite di un altro sistema. Si
+  aggiunge arriccio fra i channel, e un progetto alla volta prende i suoi attrezzi da qui: vedi
+  [[*Un progetto]]. Il resto della macchina non cambia.
+- Con la macchina di arriccio :: Si importa l'immagine in WSL, accanto alle distribuzioni che
+  si hanno: vedi [[*L'immagine per WSL]].
+
+Il primo è provato su una macchina in uso; il secondo è da provare su Windows.
 
 * Quale Guix
 
@@ -52,19 +71,17 @@ un linguaggio nel progetto che lo usa.
 =home.scm= è un solo valore, un =home-environment=: la lista dei servizi dell'utente. La stende la
 macchina, all'avvio e a ogni =make reconfigure=. In WSL il sistema è sottile e il lavoro sta qui.
 
-* Comporre
-
-Per comporre Guix offre una cosa sola: il tipo di servizio. Una questione è un tipo di servizio
-che dichiara quali altri servizi estende. Una home è una lista di servizi, e Guix li ripiega
-insieme. L'ordine non conta, nessuno sovrascrive nessuno, e due servizi che vogliono lo stesso
-file danno errore.
+Per comporre una home Guix offre una cosa sola: il tipo di servizio. Una questione è un tipo di
+servizio che dichiara quali altri servizi estende. Una home è una lista di servizi, e Guix li
+ripiega insieme. L'ordine non conta, nessuno sovrascrive nessuno, e due servizi che vogliono lo
+stesso file danno errore.
 
 I due tipi che ci sono mostrano il modo:
 
-- =home-tmux-service-type= :: il suo valore è una lista di frammenti, e =tmux.conf= li include
-  tutti. Nessuno scrive =tmux.conf= a mano.
-- =home-intonaco-service-type= :: mette l'editor nel profilo ed estende tmux con il suo frammento
-  e i colori di Ocra. Non sa come è fatto =tmux.conf=, e tmux non sa che Intonaco esiste.
+- =home-tmux-service-type= :: un attrezzo. Il suo valore è una lista di frammenti, scritti nella
+  lingua di tmux, e =tmux.conf= li include tutti. Nessuno scrive =tmux.conf= a mano.
+- =home-intonaco-service-type= :: una questione. Mette l'editor nel profilo ed estende tmux con
+  il suo frammento. Non sa come è fatto =tmux.conf=, e tmux non sa che Intonaco esiste.
 
 Chi vuole aggiungere qualcosa di suo a tmux fa lo stesso, in =home.scm=:
 
@@ -73,19 +90,68 @@ Chi vuole aggiungere qualcosa di suo a tmux fa lo stesso, in =home.scm=:
                 (list (local-file "tmux.conf")))
 #+end_src
 
-Due limiti, che sono di Guix:
+* Un progetto
 
-- i servizi di sistema e quelli della home sono due famiglie. Una questione che tocca entrambi si
-  scrive in due posti;
-- un progetto ha solo pacchetti e variabili (=guix shell=), non servizi.
+Un progetto non ha servizi: Guix gli dà un profilo, cioè dei pacchetti. Qui una questione di
+progetto (Go, Racket) è un /manifest/, che mette insieme cose che restano distinte:
 
-* I pacchetti miei
+| cosa         | che cos'è                                                              |
+|--------------+------------------------------------------------------------------------|
+| gli attrezzi | i pacchetti di Guix: =go=, =gopls=, =delve=                            |
+| le variabili | un /frammento/ per direnv, che un pacchetto installa in =etc/envrc.d/= |
+| il lettore   | =direnv-profile=: il programma =envrc-fragments=, che i frammenti li legge |
+
+Il progetto elenca le sue questioni, e ciò che vuole in più:
+
+#+begin_src scheme
+;; manifest.scm
+(use-modules (guix profiles) (gnu packages) (arriccio manifests))
+(concatenate-manifests (list go racket (specifications->manifest '("jq"))))
+#+end_src
+
+#+begin_src sh
+# .envrc
+use guix -m manifest.scm
+eval "$(envrc-fragments)"
+#+end_src
+
+Entrando nella cartella si hanno gli attrezzi e le variabili; uscendo, non più. L'ingresso non
+installa e non scrive niente.
+
+Arriccio stesso è un progetto così: i suoi =manifest.scm= e =.envrc= sono i più semplici che ci
+siano, e sono quelli da copiare.
+
+La home di arriccio installa direnv (=home-direnv-service-type=) e gli dà una funzione, =use
+profile=, con cui le due righe di =.envrc= diventano una. Chi ha direnv da un'altra home la può
+mettere nella sua libreria:
+
+#+begin_src sh
+use_profile() {
+  local before="$PATH"
+  use guix -m "${1:-manifest.scm}"
+  # `use guix` tace se guix shell fallisce: lo diciamo qui.
+  if [ "$PATH" = "$before" ]; then
+    log_error "use profile: guix shell non ha dato un profilo"
+    return 1
+  fi
+  if has envrc-fragments; then eval "$(envrc-fragments)"; fi
+}
+#+end_src
+
+Di arriccio la funzione conosce due nomi soli, =guix= e =envrc-fragments=: per questo funziona
+uguale in una home fatta con Guix e in una fatta con altro.
+
+* I pacchetti
 
 Arriccio è anche il posto dove stanno i pacchetti che Guix non ha, e quelli propri: Intonaco è il
 primo. Un pacchetto è un file in =modules/arriccio/packages/=, scritto come quelli di Guix, che
 esporta il suo nome.
 
-Dentro la macchina si usano per nome, da qualunque cartella:
+Ciò che un pacchetto fa per costruirsi non sta nel pacchetto: sta in =modules/arriccio/build/=,
+come procedure comuni che si chiamano anche a mano, e il pacchetto le nomina
+(=modules/arriccio/stage.scm=).
+
+Dentro la macchina i pacchetti si usano per nome, da qualunque cartella:
 
 #+begin_src sh
 guix shell intonaco
@@ -116,6 +182,8 @@ PowerShell:
 wsl --import arriccio $env:USERPROFILE\wsl\arriccio $env:USERPROFILE\Downloads\arriccio-wsl2.tar.gz
 wsl -d arriccio
 #+end_src
+
+Si importa /accanto/ alle distribuzioni che ci sono, e non le tocca.
 
 L'immagine è /avviabile/ se, dopo questi due comandi:
 

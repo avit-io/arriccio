@@ -1,0 +1,2 @@
+# Go: its workspace, and the programs `go install` builds, stay inside the project.
+layout go

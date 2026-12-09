@@ -1,0 +1,488 @@
+#+title: Il disegno di arriccio
+#+language: it
+
+* Cos'è
+
+Arriccio è una postazione di lavoro per chi programma, scritta in file. Da quei file si ottiene
+una macchina Linux che gira dentro Windows (WSL), con gli attrezzi di una persona già al loro
+posto, e in cui ogni progetto trova da sé i suoi: il compilatore, il debugger, i comandi.
+
+Tutto ciò che la postazione è sta in un repository. Per cambiarla si cambia un file e la si
+riapplica; per rifarla uguale su un altro computer basta il repository.
+
+È costruita su [[https://guix.gnu.org][Guix]], e non gli aggiunge un suo modo di fare le cose: è un modo ordinato di usare
+ciò che Guix ha già.
+
+* Il problema
+
+Chi programma ha bisogno di tre cose, che durano tempi diversi.
+
+| cosa                        | esempio                                 | quanto dura       |
+|-----------------------------+-----------------------------------------+-------------------|
+| una macchina                | l'utente, la rete, docker               | anni              |
+| i propri attrezzi           | l'editor, la shell, git, i colori       | segue la persona  |
+| gli attrezzi di un progetto | Go 1.25, =kubectl=, i comandi della CI  | segue il progetto |
+
+Di solito sono tre mondi: la macchina si installa a mano, gli attrezzi propri sono file sparsi
+nella cartella dell'utente, quelli dei progetti li installa ogni linguaggio a modo suo. Niente
+dice com'è fatto l'insieme, e rifarlo è un lavoro di memoria.
+
+Arriccio vuole quattro proprietà:
+
+1. *È scritto.* La postazione intera è un valore in un file. Si legge, si confronta, si
+   riapplica, si torna indietro.
+2. *Ogni cosa è detta una volta.* I colori sono in un posto, e arrivano all'editor, al
+   terminale e a tmux.
+3. *Si compone senza sovrascrivere.* Due cose che contribuiscono allo stesso file non si
+   pestano i piedi; se sono in conflitto, è un errore e non una sorpresa.
+4. *Il pubblico e il riservato stanno separati.* La postazione è pubblica. Ciò che riguarda un
+   datore di lavoro (certificati, identità, credenziali) sta altrove, e le si aggiunge.
+
+* Sei parole di Guix
+
+Servono per leggere il resto. Sono tutte di Guix, non di arriccio.
+
+- pacchetto :: un programma, o dei file, con tutto ciò che gli serve, costruito in una cartella
+  sua e mai modificato dopo. =go=, =tmux=.
+- profilo :: un insieme di pacchetti visti come una cartella sola: i loro =bin/= diventano un
+  =bin/=, i loro =etc/= un =etc/=. Entrare in un profilo vuol dire avere quei programmi.
+- manifest :: l'elenco dei pacchetti di un profilo. È il modo di Guix per dire «queste cose
+  vanno insieme».
+- servizio :: un pezzo di una macchina o di una home che può ricevere contributi da altri. Il
+  servizio di tmux riceve frammenti di configurazione; chi ne ha uno glielo dà. Si dice che lo
+  /estende/.
+- home, sistema :: la descrizione di ciò che una persona ha, e quella di una macchina. Sono
+  liste di servizi.
+- channel :: un repository da cui Guix prende pacchetti e servizi. Guix stesso è un channel;
+  arriccio è un altro.
+
+* L'idea
+
+Arriccio descrive tutto con una parola sola: la *questione*.
+
+Una questione è una cosa di cui ci si occupa: tmux, git, i colori, Go, Kubernetes. Ha un nome,
+e riguarda più cose insieme: dei programmi, dei file di configurazione, delle variabili.
+
+*Una questione non è un oggetto: è una relazione.* Non contiene i programmi né i file: dice
+quali vanno insieme. I programmi sono pacchetti, i file sono file, e ognuno resta ciò che è.
+Questo è il punto su cui poggia tutto il disegno: le cose stanno separate, e ciò che le unisce
+è scritto a parte.
+
+Le questioni vivono a tre scale, che sono le tre cose del problema.
+
+#+begin_example
+  ┌─ la macchina ─────────────────────────────────────────────────────┐
+  │   utente · demone di Guix · docker · autorità di certificazione   │
+  │                                                                   │
+  │  ┌─ la home ──────────────────────────────────────────────────┐   │
+  │  │   tmux · git · ssh · shell · direnv                        │   │
+  │  │   colori · editor                                          │   │
+  │  └────────────────────────────────────────────────────────────┘   │
+  │                                                                   │
+  │  ┌─ un progetto ──────────┐  ┌─ un altro progetto ───────────┐    │
+  │  │   Go · CI              │  │   Racket                      │    │
+  │  └────────────────────────┘  └───────────────────────────────┘    │
+  └───────────────────────────────────────────────────────────────────┘
+#+end_example
+
+| scala    | che cos'è in Guix | quando si applica               | con cosa si scrive una questione |
+|----------+-------------------+---------------------------------+----------------------------------|
+| macchina | un sistema        | quando la si riconfigura        | un servizio                      |
+| home     | una home          | con la macchina, e a ogni avvio | un servizio                      |
+| progetto | un profilo        | quando si entra nella cartella  | un manifest                      |
+
+A ogni scala la relazione si scrive col mezzo che Guix ha per le relazioni /a quella scala/: un
+servizio dice «installa questo, e dai questo frammento a quell'altro servizio»; un manifest
+dice «questi pacchetti stanno nello stesso profilo».
+
+* I ruoli
+
+Ogni cosa ha un ruolo solo. È la regola più importante, e la più facile da tradire per
+comodità.
+
+| cosa                     | il suo solo ruolo                                                  | cosa non fa                                       |
+|--------------------------+--------------------------------------------------------------------+---------------------------------------------------|
+| un pacchetto             | installare un programma, o dei file                                | non raggruppa altri pacchetti, non configura      |
+| un frammento             | dire una cosa a un attrezzo, nella lingua dell'attrezzo            | non porta l'attrezzo, né chi lo legge             |
+| il servizio di un attrezzo | possedere il file di configurazione di quell'attrezzo            | non sa chi gli dà i frammenti                     |
+| il servizio di una questione | dire cosa installare, e quali frammenti dare a quali attrezzi  | non possiede nessun file                          |
+| un manifest              | dire quali pacchetti vanno insieme in un progetto                  | non definisce niente                              |
+| il lettore dei frammenti | leggere i frammenti di un profilo, e dichiarare dove si cercano    | non sa quali frammenti esistono                   |
+| la home che ospita direnv | dare a un progetto una riga, =use profile=                        | non sa di frammenti né di manifest: chiama il lettore |
+| la macchina              | dire com'è il sistema, e stendere la home che riceve               | non sa cosa c'è nella home                        |
+| un modulo di build       | fare ciò che un pacchetto fa per costruirsi                        | non sa niente di Guix                             |
+| lo strato privato        | aggiungere                                                         | non modifica, non parametrizza                    |
+
+* Le relazioni
+
+Chi conosce chi. Le frecce vanno in un verso solo.
+
+#+begin_example
+   strato privato ───────────▶ arriccio ───────────▶ Guix
+
+   la macchina ──riceve──▶ la home                (la home non sa della macchina)
+
+   questione ──estende──▶ attrezzo                (l'attrezzo non sa della questione)
+   (i colori)             (tmux)
+
+   manifest ──elenca──▶ attrezzi, frammento, lettore
+   (Go)                 (go, gopls) (go-envrc) (direnv-profile)
+
+   pacchetto ──nomina──▶ modulo di build          (il modulo non sa del pacchetto)
+#+end_example
+
+Dove due cose devono incontrarsi senza conoscersi, c'è un /patto/: un solo fatto che
+condividono, scritto una volta.
+
+| fra chi                              | il patto                                              |
+|--------------------------------------+-------------------------------------------------------|
+| un attrezzo e chi lo estende         | un frammento è un file nella lingua dell'attrezzo     |
+| i frammenti di progetto e il lettore | stanno in =etc/envrc.d/= del profilo                  |
+| il lettore e la home che ospita direnv | due nomi: =guix= e =envrc-fragments=                |
+| un pacchetto e il suo build          | una procedura, che riceve la cartella di output       |
+| arriccio e lo strato privato         | i nomi che arriccio esporta                           |
+
+* Come si usa
+
+** Avere la postazione
+
+Si scarica l'immagine pubblicata da questo repository e la si importa in WSL. Si apre una shell:
+l'utente c'è, gli attrezzi ci sono.
+
+** Cambiare qualcosa di proprio
+
+Si cambia un file del repository (una scorciatoia di tmux, un colore) e si dà un comando:
+
+#+begin_src sh
+make reconfigure
+#+end_src
+
+La macchina diventa quella descritta. Se non va, =guix system roll-back= la riporta com'era.
+
+** Aprire un progetto
+
+Un progetto ha due file. Il primo dice quali questioni ha:
+
+#+begin_src scheme
+;; manifest.scm
+(use-modules (guix profiles) (gnu packages) (arriccio manifests))
+(concatenate-manifests (list go racket (specifications->manifest '("jq"))))
+#+end_src
+
+#+begin_src sh
+# .envrc
+use profile
+#+end_src
+
+Entrando nella cartella si hanno =go=, il suo debugger, =racket=, =jq=, e le variabili che Go
+e Racket vogliono. Uscendo, non si hanno più. Non si installa niente a mano, e l'ingresso non
+scrive niente.
+
+** Aggiungere un attrezzo a un progetto
+
+Si aggiunge un nome al manifest: un pacchetto (=protobuf=), oppure un'altra questione.
+
+** Arrivarci da un'altra macchina
+
+Non serve buttare quella che si ha. Vedi [[*Da dove si parte]].
+
+** Usare la postazione al lavoro
+
+Si clona un secondo repository, privato, e si riconfigura da quello. La macchina è la stessa, più
+ciò che il lavoro richiede. Vedi [[*Gli strati]].
+
+* Da dove si parte
+
+Chi arriva ad arriccio ha già una macchina che funziona, quasi sempre con un altro sistema: qui
+l'esempio è NixOS dentro WSL, con gli ambienti dei progetti scritti in Nix. Arriccio non chiede
+di buttarla. Si comincia su due binari che non si toccano, e ognuno si può lasciare a metà.
+
+** A. I progetti, sulla macchina che c'è
+
+Guix entra come ospite. La macchina, la home e gli altri progetti restano come sono.
+
+1. Si accende il demone di Guix sulla macchina che c'è. Su NixOS è una riga:
+   =services.guix.enable = true;=
+2. Si aggiunge arriccio fra i channel dell'utente, e =guix pull=. Da quel momento le questioni
+   di progetto si usano per nome.
+3. La home che ospita direnv gli dà la funzione =use profile=: poche righe, che di Guix conoscono
+   due nomi soli, =guix= e =envrc-fragments=.
+4. Si sceglie *un* progetto, e gli si mettono accanto i due file: =manifest.scm=, e in
+   =.envrc= la riga =use profile= al posto di =use flake=.
+
+Quel progetto ora prende i suoi attrezzi da Guix. Il suo =flake.nix= resta dov'è: per tornare
+indietro si rimette la riga di prima. Gli altri progetti non se ne accorgono.
+
+La stessa questione, prima e dopo:
+
+#+begin_example
+   prima (Nix)                               dopo (Guix)
+   ───────────                               ───────────
+   flake.nix                                 manifest.scm
+     b.empty                                   (concatenate-manifests
+     |> b.withGo { version = "1_25"; }           (list go k8s ci))
+     |> b.withK8s { }
+     |> b.withLoom { }
+
+   .envrc                                    .envrc
+     use flake                                 use profile
+
+   withK8s, una funzione che dà:             k8s, un manifest che elenca:
+     pacchetti   kubectl, k9s, …               gli attrezzi   pacchetti, per nome
+     alias       k = kubecolor                 i comandi      un pacchetto di comandi
+     variabili   KUBECONFIG = …                le variabili   un pacchetto col frammento
+                                               il lettore     direnv-profile
+#+end_example
+
+Prima, una funzione /conteneva/ pacchetti, alias e variabili, e un motore li fondeva. Dopo,
+quattro pacchetti che non si conoscono, e un manifest che dice che vanno insieme.
+
+** B. La macchina e la home, in una distribuzione accanto
+
+WSL tiene più distribuzioni, ognuna col suo disco. Arriccio si importa /accanto/ a quella che
+c'è, con un altro nome:
+
+#+begin_src powershell
+wsl --import arriccio $env:USERPROFILE\wsl\arriccio arriccio-wsl2.tar.gz
+wsl -d arriccio
+#+end_src
+
+Non può rompere niente dell'altra. La si visita, le si aggiunge una questione alla volta (git,
+la shell, i colori), e ci si lavora quando ci si sta meglio che nell'altra. Fino ad allora il
+lavoro vero continua dove è sempre stato.
+
+** Quando i due binari si incontrano
+
+Quando la distribuzione di arriccio è abitabile, ci si trasferisce: i progetti già passati a
+Guix funzionano subito, perché il loro =manifest.scm= è lo stesso. Per quelli rimasti a Nix, la
+macchina di arriccio tiene Nix come ospite. I ruoli si sono invertiti, e nessun progetto è
+stato toccato per questo.
+
+| momento   | la macchina     | Guix                                     | Nix                            |
+|-----------+-----------------+------------------------------------------+--------------------------------|
+| oggi      | quella che c'è  | non c'è                                  | fa tutto                       |
+| binario A | quella che c'è  | ospite: alcuni progetti                  | la macchina, la home, il resto |
+| binario B | due, affiancate | fa una macchina di prova                 | fa quella di lavoro            |
+| dopo      | arriccio        | la macchina, la home, i progetti passati | ospite: i progetti rimasti     |
+
+* Com'è fatto
+
+** La macchina
+
+È una descrizione breve, di proposito: l'utente, il fuso orario, il demone di Guix, docker, e ciò
+che WSL richiede per avviarsi. Gli attrezzi di una persona non stanno qui: stanno nella home.
+Quelli di un linguaggio nemmeno: stanno nel progetto.
+
+La macchina /riceve/ la home e la stende. Non la contiene: è un suo argomento.
+
+#+begin_src scheme
+;; system.scm
+(machine (home-environment (services home-services)))
+#+end_src
+
+** La home
+
+È una lista di servizi, di due specie.
+
+*Gli attrezzi*: tmux, git, ssh, la shell, direnv. Ognuno possiede il suo file di configurazione,
+e quel file è fatto di /frammenti/: pezzi scritti nella lingua dell'attrezzo, in file veri. Il
+servizio genera solo il file principale, che non contiene altro che le righe per includerli.
+
+#+begin_example
+   il frammento di base ─────┐
+   colori (dalla questione)──┼──▶  ~/.config/tmux/tmux.conf
+   editor (dalla questione)──┘        source-file …/base.conf
+                                      source-file …/ocra.conf
+                                      source-file …/intonaco.conf
+#+end_example
+
+*Le questioni*: i colori, l'editor. Non possiedono file. Dicono cosa installare, e danno un
+frammento a ogni attrezzo che le riguarda. I colori sono definiti una volta, e arrivano a tmux,
+al terminale e all'editor perché la questione dei colori estende quei tre servizi.
+
+Aggiungere una cosa alla home vuol dire aggiungere un servizio alla lista. Nessuno modifica il
+file di un altro.
+
+** Il progetto
+
+Guix dà a un progetto un profilo: dei pacchetti. Una questione di progetto riguarda tre cose
+di natura diversa, e ognuna resta ciò che è.
+
+| cosa         | che cos'è                                       | chi la fa                    |
+|--------------+-------------------------------------------------+------------------------------|
+| gli attrezzi | pacchetti: =go=, =gopls=, =delve=               | Guix                         |
+| i comandi    | un pacchetto di programmi                       | arriccio, dove servono       |
+| le variabili | un frammento: un file nella lingua di direnv, in un pacchetto che lo mette in =etc/envrc.d/= | arriccio |
+
+A queste si aggiunge chi i frammenti li legge: =direnv-profile=, un pacchetto con il programma
+=envrc-fragments=. È lui a dichiarare la variabile =ENVRC_PATH=, che indica la cartella
+dei frammenti nel profilo: la dichiara chi la legge, come Emacs dichiara dove si cercano i suoi
+pacchetti.
+
+La questione è il manifest che li elenca:
+
+#+begin_src scheme
+;; (arriccio manifests)
+(define go
+  (concern '("go" "gopls" "delve")      ; gli attrezzi, per nome
+           go-envrc                     ; il frammento
+           direnv-profile))             ; chi lo legge
+#+end_src
+
+Quando un progetto mette insieme più questioni, il profilo unisce le cartelle dei pacchetti:
+
+#+begin_example
+   manifest.scm            pacchetti                    il profilo del progetto
+   ────────────            ─────────                    ───────────────────────
+                      ┌──  go, gopls, delve        ──▶  bin/go  bin/gopls  bin/dlv
+   go            ─────┼──  go-envrc                ──▶  etc/envrc.d/go
+                      └──  direnv-profile  ──┐
+                                             ├─────▶    (dichiara ENVRC_PATH)
+                      ┌──  direnv-profile  ──┘
+   racket        ─────┼──  racket                  ──▶  bin/racket
+                      └──  racket-envrc            ──▶  etc/envrc.d/racket
+
+   jq            ────────  jq                      ──▶  bin/jq
+                                                            │
+                                                            ▼
+                                             direnv: PATH, poi i file di ENVRC_PATH
+#+end_example
+
+Nessun pacchetto ne contiene un altro. Il frammento di Go non porta Go; Go non sa del
+frammento. Li tiene insieme solo il manifest.
+
+** Gli strati
+
+Arriccio è pubblico e completo: da solo dà una postazione che funziona.
+
+Ciò che riguarda un datore di lavoro sta in un secondo repository, privato, che usa arriccio e
+gli /aggiunge/:
+
+| scala    | cosa aggiunge lo strato privato                                    |
+|----------+--------------------------------------------------------------------|
+| macchina | un pacchetto con l'autorità di certificazione dell'azienda         |
+| home     | servizi: l'identità di lavoro per git, gli host per ssh, i segreti |
+| progetto | i suoi frammenti, i suoi comandi, e i manifest che li elencano     |
+
+Non modifica arriccio e non gli passa parametri. Arriccio non sa che esiste.
+
+* Le regole
+
+1. *Ogni cosa ha un ruolo solo.* Un pacchetto installa, un frammento dice, un manifest e un
+   servizio di questione mettono in relazione. Vedi [[*I ruoli]].
+2. *Non si fonde per comodità.* Se due cose stanno bene insieme, è la relazione a dirlo, non un
+   pacchetto che le contiene.
+3. *Ogni attrezzo nella sua lingua.* La configurazione di git è un file di git. Scheme mette
+   insieme i file: non li riscrive.
+4. *Un file sta accanto al modulo che lo usa.* Così viaggia con lui quando arriccio arriva da
+   un channel.
+5. *Comporre è aggiungere.* A una lista di servizi, a un elenco di manifest. Non c'è un modo
+   per sovrascrivere.
+6. *Entrare in un progetto non fa niente.* Si ricevono programmi e variabili. Ciò che ha un
+   effetto è un comando, e lo si chiama.
+7. *Un solo Guix.* La macchina fissa una versione di Guix, e i progetti usano quella. Un
+   progetto ne fissa una sua solo se deve essere rifatto uguale altrove.
+8. *I pacchetti di Guix non si sostituiscono.* Una variante ha un nome suo.
+9. *Il codice che costruisce è codice normale.* Vedi [[file:adr/0001-guix-come-libreria.org][0001]].
+
+* I pezzi
+
+Di arriccio sono poche procedure. Tutto il resto è Guix, oppure sono file.
+
+| procedura               | cosa prende                            | cosa dà                                 | c'è |
+|-------------------------+----------------------------------------+-----------------------------------------+-----|
+| =call-at-build=         | un modulo e una sua procedura          | ciò che un pacchetto fa per costruirsi  | sì  |
+| =envrc-fragment=        | il nome di una questione               | il pacchetto del suo frammento          | sì  |
+| =concern=               | dei nomi, dei pacchetti                | il manifest che li mette insieme        | sì  |
+| =machine=               | una home                               | una macchina                            | no  |
+| =fragment-service-type= | un attrezzo, e come include un file    | il servizio di quell'attrezzo           | no  |
+| =define-releases=       | una tabella: nome, versione, indirizzo | i pacchetti che Guix non ha             | no  |
+
+#+begin_example
+channels.scm  channels-lock.scm     quale Guix
+system.scm                          la macchina di questo repository
+home.scm                            la sua home, da sola
+
+modules/arriccio/
+  stage.scm                         la cucitura: come un pacchetto nomina il suo build
+  build/                            ciò che i pacchetti fanno per costruirsi
+  packages/
+    direnv.scm    direnv/           chi legge i frammenti di un profilo
+    envrc.scm     envrc/            i frammenti di progetto, uno per file
+    intonaco.scm                    l'editor
+    releases.scm                    i pacchetti che Guix non ha            (da scrivere)
+  manifests.scm                     le questioni di progetto
+  home/services/                    gli attrezzi e le questioni della home
+  machine.scm  home.scm             la macchina, e la lista della home     (da scrivere)
+#+end_example
+
+* Cosa non fa
+
+- Non è una distribuzione, né un gestore di pacchetti: usa Guix.
+- Non ha un suo comando. Si usano =guix=, =make= e =direnv=.
+- Non gira su macOS: Guix non c'è.
+- Non impacchetta tutto. Ciò che Guix non ha e non è un programma solo resta fuori: dentro la
+  macchina c'è anche Nix, per i progetti che ne dipendono. Vedi [[file:adr/0009-convivenza-con-nix.org][0009]].
+- Non garantisce che un progetto si rifaccia uguale fra un anno, a meno che il progetto non lo
+  chieda. Garantisce che la macchina si rifà uguale a ogni commit.
+
+* A che punto è
+
+| parte                                          | stato                                |
+|------------------------------------------------+--------------------------------------|
+| la macchina, e l'immagine per WSL              | c'è, da provare su Windows           |
+| la home, con tmux, direnv e l'editor           | c'è                                  |
+| il codice che costruisce come codice normale   | c'è, su un pacchetto                 |
+| la scala del progetto                          | c'è, provata: vedi sotto             |
+| =machine= e la lista della home come valori    | da scrivere                          |
+| gli altri attrezzi della home (git, ssh, shell) | da scrivere                         |
+| la tabella dei pacchetti che mancano           | da scrivere                          |
+| lo strato privato                              | da scrivere, altrove                 |
+
+** Cosa è stato provato
+
+Con Guix 1.5, su una macchina NixOS in uso, con un demone Guix isolato che non tocca il
+sistema.
+
+| cosa                                                                             | esito |
+|----------------------------------------------------------------------------------+-------|
+| un frammento è un pacchetto fatto con solo =copy-build-system= e un =install-plan= | regge |
+| il profilo di un progetto espone =ENVRC_PATH=, dichiarata dal lettore            | regge |
+| due questioni che elencano entrambe il lettore non confliggono                   | regge |
+| il lettore è un programma nel profilo del progetto: niente da installare nella home | regge |
+| un manifest sbagliato, o il demone spento: direnv da solo tace; =use profile= lo dice | regge |
+| lo stesso progetto con Guix ospite di una macchina NixOS in uso: dentro, gli attrezzi di Guix; fuori, quelli di prima | regge |
+| direnv entra nel progetto: attrezzi dal profilo, variabili dai frammenti         | regge |
+| l'ingresso non scrive niente nella cartella del progetto                         | regge |
+| i sostituti di Guix arrivano dietro un proxy che apre il TLS, senza configurarlo | regge |
+| l'editor costruito da Guix attraverso la cucitura è identico, file per file, a quello ottenuto chiamando la procedura a mano | regge |
+| la home si costruisce; =tmux.conf= contiene solo le righe di inclusione          | regge |
+| la macchina si valuta al Guix fissato                                            | *si rompe*: vedi sotto |
+
+** Dove si è rotto
+
+Per valutare la macchina Guix deve prendere sé stesso al commit di =channels-lock.scm=, dal
+repository che il channel nomina. Dalla rete su cui è stata fatta la prova quel repository non
+risponde: la connessione si apre e resta appesa, anche con gli attrezzi della macchina ospite.
+Un suo mirror risponde.
+
+Non è un difetto del disegno, ma lo riguarda: *l'indirizzo di un channel è un fatto della
+rete in cui si è*, e una rete aziendale può non raggiungerlo. Va deciso dove si dice un mirror:
+il commit resta lo stesso, quindi la macchina resta la stessa. È una personalizzazione, e il
+suo posto naturale è lo strato privato.
+
+Non è stato provato, di conseguenza: il build della macchina e dell'immagine, e il Guix fissato
+(tutte le prove sopra usano un Guix 1.5 di qualche mese più vecchio di quello del lock).
+
+** Cosa è ancora fuso, e va separato
+
+- Il pacchetto dell'editor genera anche i colori per tmux. I colori sono un'altra questione:
+  devono avere un pacchetto loro, e l'editor non deve saperne.
+- Il modulo del pacchetto dell'editor contiene anche due pacchetti di ripiego per Emacs e le
+  procedure per cercare i pacchetti di Guix. Sono tre ruoli in un file.
+- =system.scm= contiene insieme ciò che WSL impone e ciò che la macchina è.
+
+* Per saperne di più
+
+Perché ogni cosa è fatta così, e cosa è stato scartato, sta nelle [[file:adr/README.org][decisioni]]: una per pagina,
+ognuna con l'esperienza da cui viene.
