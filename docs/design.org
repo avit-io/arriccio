@@ -451,6 +451,7 @@ sistema.
 | due questioni che elencano entrambe il lettore non confliggono                   | regge |
 | il lettore è un programma nel profilo del progetto: niente da installare nella home | regge |
 | un manifest sbagliato, o il demone spento: direnv da solo tace; =use profile= lo dice | regge |
+| lo stesso progetto con Guix ospite di una macchina NixOS in uso: dentro, gli attrezzi di Guix; fuori, quelli di prima | regge |
 | direnv entra nel progetto: attrezzi dal profilo, variabili dai frammenti         | regge |
 | l'ingresso non scrive niente nella cartella del progetto                         | regge |
 | i sostituti di Guix arrivano dietro un proxy che apre il TLS, senza configurarlo | regge |
