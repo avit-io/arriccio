@@ -1,0 +1,73 @@
+#+title: 0003 — La configurazione si scrive nella lingua dell'attrezzo
+#+language: it
+
+- Stato :: proposta
+- Modello :: =modules/arriccio/home/services/tmux.scm=
+
+* Contesto
+
+Su Nix la home era scritta con le opzioni di home-manager: la configurazione di git, di ssh,
+della shell, del prompt, ognuna riscritta come un albero di attributi. Tre cose sono andate
+storte.
+
+- A ogni versione qualche opzione cambiava nome, default o forma, e la home non si valutava più
+  finché non la si inseguiva.
+- Dove l'albero non arrivava si ricadeva in una stringa nella lingua dell'attrezzo, dentro Nix,
+  con le sue sequenze di escape. La configurazione di tmux era per metà bash dentro stringhe.
+- Il file che l'attrezzo leggeva non era quello che si era scritto: per capire un
+  comportamento bisognava andare a guardare il risultato.
+
+Guix home ha lo stesso stile per molti attrezzi: un record di configurazione con decine di
+campi.
+
+* Decisione
+
+*La configurazione di un attrezzo si scrive nella sua lingua, in un file vero del repository.*
+Scheme non la traduce: compone file.
+
+Il tipo di servizio di un attrezzo ha per valore una /lista di frammenti/ (oggetti file). Di suo
+genera solo il file radice, che li include tutti col meccanismo dell'attrezzo:
+
+| attrezzo | come include               |
+|----------+----------------------------|
+| tmux     | =source-file=              |
+| git      | =[include]=, =[includeIf]= |
+| ssh      | =Include=                  |
+| bash     | =source=                   |
+| nushell  | =source=                   |
+| direnv   | i file di =lib/=           |
+
+Chi ha qualcosa da dire a un attrezzo ne estende il servizio con i suoi frammenti. Lo strato
+privato fa lo stesso (vedi 0002).
+
+Tre regole in più.
+
+- *I frammenti commutano.* Nessuno deve contare sull'ordine. Ciò che dipende dal contesto usa
+  il condizionale dell'attrezzo: l'identità di git per cartella o per remote è un =includeIf=,
+  non un frammento che arriva dopo.
+- *Un attrezzo senza inclusione ha un file e un proprietario.* Niente fusioni. Se un giorno
+  due questioni devono scrivere lo stesso file, lo si genera da una lista con
+  =mixed-text-file=: testo accostato, non un albero.
+- *Ciò che cambia a caldo sta fuori dallo store.* Il tema chiaro o scuro: il servizio installa
+  le due varianti, e il file radice punta a un nome sotto =$XDG_STATE_HOME= che un comando
+  sposta.
+
+* Conseguenze
+
+- I file di configurazione si aprono con l'evidenziazione e il controllo del loro linguaggio, e
+  si provano con l'attrezzo senza ricostruire niente.
+- Un aggiornamento di Guix non può cambiare forma a una configurazione che Guix non conosce.
+- I servizi di Guix home con un record di configurazione si usano dove sono una foglia che
+  prende file (bash). Dove chiedono di riscrivere la configurazione in campi, no.
+- Si perde il valore calcolato che attraversa due attrezzi (il percorso di un programma dentro
+  la configurazione di un altro). I programmi si trovano sul =PATH= del profilo; un percorso
+  dello store si scrive con =mixed-text-file=, quando serve davvero.
+- Gli script che su Nix erano stringhe dentro un modulo diventano programmi veri, in un
+  pacchetto (vedi 0004).
+
+* Scartato
+
+- /Un record per attrezzo, alla maniera di home-manager./ È il modello da cui si viene via.
+- /=home-dotfiles-service-type=, cioè un albero di dotfile steso com'è./ È nella lingua
+  dell'attrezzo, ma è un albero solo: due questioni, o due strati, non possono contribuire
+  allo stesso file.

@@ -1,0 +1,39 @@
+#+title: 0008 — La shell di login fa l'ambiente, quella interattiva è a scelta
+#+language: it
+
+- Stato :: proposta
+
+* Contesto
+
+La shell di tutti i giorni è nushell, che non è POSIX. Su Nix la home scriveva le variabili di
+sessione in un file per le shell POSIX, e nushell non lo leggeva. Le variabili che servivano
+sono state ripetute nella sua configurazione, una per una, e ogni tanto ne mancava una:
+l'editor, le opzioni di un attrezzo. Lo stesso succedeva ai programmi avviati da fuori, che non
+passavano da nessuna shell.
+
+Guix home fa come home-manager: scrive l'ambiente per le shell di login POSIX.
+
+* Decisione
+
+*La shell di login è bash, e fa una cosa sola: l'ambiente.* Legge ciò che Guix home ha scritto,
+e nient'altro.
+
+*La shell interattiva è un programma come un altro.* La avvia tmux, con un frammento che la
+nomina, e riceve l'ambiente per eredità. Fuori da tmux c'è bash.
+
+L'ambiente si dice una volta sola, nel modo di Guix home, e arriva a tutti i processi della
+sessione: a nushell, a un editor, a un programma avviato da un altro.
+
+* Conseguenze
+
+- Niente si ripete per shell. Cambiare shell interattiva è cambiare un frammento di tmux.
+- La configurazione di nushell contiene solo ciò che è di nushell: tasti, prompt, l'aggancio a
+  direnv.
+- Il lavoro sta sempre dentro tmux. È già così: una sessione per progetto.
+- La shell dell'utente nel sistema resta quella che Guix si aspetta.
+
+* Scartato
+
+- /Nushell come shell di login./ È il problema di partenza.
+- /Tradurre l'ambiente nella sintassi di ogni shell./ Un generatore in più, da tenere allineato
+  a ogni shell che si prova.

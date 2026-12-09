@@ -17,10 +17,32 @@ L'arriccio è lo strato di calce grezza che si stende sui mattoni prima dell'int
 | Come si dice una questione una volta sola? | un tipo di servizio, con le sue estensioni | =modules/arriccio/home/services/= | c'è |
 | Come un progetto ha il suo ambiente?     | un manifest, =guix shell=     |                                   | manca           |
 | Dove metto i pacchetti che Guix non ha?  | moduli di pacchetti           | =modules/arriccio/packages/=      | c'è             |
+| Come dico cosa fa un build?              | una procedura, in un modulo   | =modules/arriccio/build/=, =stage.scm= | c'è, da provare |
 | Come arrivano su un'altra macchina?      | un channel                    | =.guix-channel=                   | c'è             |
 | Come mi fido della rete aziendale?       | un certificato fra le autorità |                                   | manca           |
 
 Ogni riga che manca si aggiunge quando serve, una alla volta, e porta con sé il suo file.
+
+Il perché di ogni scelta sta in [[file:docs/adr/README.org][docs/adr]]: una decisione per pagina.
+
+* Tre regole
+
+Guix è una libreria Scheme, e qui si usa così: non come un formato da riempire.
+
+1. O dato o procedura, mai l'ibrido. Una lista di nomi è un dato e resta un dato; ciò che fa
+   qualcosa è una procedura, in un modulo. Niente codice iniettato dentro un dato.
+2. Una sola cucitura. Quello che un build fa sta in =modules/arriccio/build/=: procedure comuni,
+   che si chiamano anche a mano da =guix repl -L modules=. Il codice passa al build in un solo
+   punto, =modules/arriccio/stage.scm=, come una chiamata. Nessun pacchetto ritocca delle fasi.
+3. Si compone con le operazioni di Scheme. Il valore di un servizio è una lista, o il pacchetto
+   stesso, e si unisce con =append=. I record restano dove Guix li pretende: =package=,
+   =operating-system=.
+
+Fuori da =stage.scm=, in =modules/= non c'è un =gexp=:
+
+#+begin_src sh
+grep -rnE '#~|#\$|\(gexp|modify-phases' modules/
+#+end_src
 
 * Quale Guix
 

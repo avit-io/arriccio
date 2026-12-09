@@ -1,0 +1,97 @@
+#+title: 0004 — L'ambiente di un progetto: tre cose, tre strumenti
+#+language: it
+
+- Stato :: proposta
+
+* Contesto
+
+Su Nix l'ambiente di un progetto era una catena di moduli: uno per linguaggio, uno per
+piattaforma, uno per gli attrezzi di CI. Ogni modulo poteva dare pacchetti, variabili, alias,
+uno script da eseguire all'ingresso, un ambiente virtuale, la configurazione del formatter. Un
+motore li valutava in due passate e li fondeva.
+
+Cosa ha insegnato:
+
+- *Gli hook d'ingresso crescono.* Erano nati per esportare una variabile. Sono arrivati a
+  creare ambienti virtuali, installare dipendenze, scrivere un file di credenziali, interrogare
+  un servizio remoto per sapere se un token era scaduto. Entrare in una cartella faceva rete.
+- *Un alias non è un comando.* Definito in un hook non esisteva per direnv né per una shell
+  diversa: gli alias sono dovuti diventare programmi.
+- *Le reazioni fra moduli servivano a non duplicare.* «Aggiungi questo attrezzo, se nessun
+  altro l'ha già fatto»: una doppia passata e un registro di capacità, per ottenere un insieme.
+- *Una variabile che cambia loader o librerie rompe ciò che non è suo.* È servita una guardia
+  nel motore e uno script di controllo.
+- *Un refuso in una chiave non faceva niente, in silenzio.* È servito un elenco di chiavi
+  ammesse.
+- *I template marcivano.* Venticinque cartelle, da valutare tutte a ogni modifica.
+
+* Decisione
+
+Un ambiente è fatto di tre cose diverse. Ognuna va allo strumento che la fa già.
+
+** 1. I pacchetti: un manifest, cioè una lista di nomi
+
+#+begin_src scheme
+;; manifest.scm
+(use-modules (gnu packages) (arriccio envs))
+(specifications->manifest (append (go "1.25") ci '("protobuf")))
+#+end_src
+
+=(arriccio envs)= tiene le liste curate: il linguaggio col suo server LSP, il suo debugger, il
+suo formatter, che da soli si dimenticano. Una lista è un valore; quando c'è una scelta (la
+versione) è una procedura che restituisce una lista. Si compongono con =append=.
+
+Un profilo è un insieme: lo stesso nome due volte non fa danno. Capacità, registro e doppia
+passata non servono. Un nome sbagliato ferma la valutazione.
+
+** 2. Lo stato locale e le variabili: direnv
+
+#+begin_src sh
+# .envrc
+use guix
+layout go
+dotenv_if_exists .env
+#+end_src
+
+=use guix= e i =layout= sono nella libreria di direnv: la cartella del linguaggio dentro il
+progetto, l'ambiente virtuale di Python, il =PATH=. I layout comuni che mancano stanno in un
+servizio della home che estende la libreria di direnv (vedi 0003); quelli di lavoro, nello
+strato privato.
+
+** 3. Le azioni: comandi veri
+
+Ciò che su Nix era un alias o un pezzo di hook è un programma, in un pacchetto, nominato nel
+manifest come gli altri. Controllare un token, entrare in un cluster, lanciare la CI: si
+chiamano quando servono.
+
+*Entrare in un ambiente non fa niente.* Nessuna rete, nessun file scritto fuori dalla cartella
+di direnv, nessuna installazione.
+
+** E il resto
+
+- /Formatter/: i formatter stanno nella lista, e il progetto ha il suo =treefmt.toml=.
+- /Versioni/: =go@1.25= nel nome. Guix ne ha diverse per i linguaggi principali. La patch esatta
+  la decide lo strumento del linguaggio, dove ce n'è uno (la riga =toolchain= di =go.mod=): da
+  provare.
+- /Template/: nessuno. Un progetto nuovo sono due file di tre righe, e stanno nel README.
+
+* Conseguenze
+
+- La libreria degli ambienti si riduce a un modulo di liste. Non c'è un motore.
+- L'ermeticità non va difesa: =guix shell= non ha hook, e un manifest non può esportare una
+  variabile arbitraria. Resta =.envrc=, che è del progetto e si legge in una schermata.
+- =make check= risolve ogni nome di ogni lista di =(arriccio envs)= al Guix fissato: è il
+  controllo che su Nix valutava i template, e costa un secondo.
+- =guix shell= non dà né servizi né variabili libere a un progetto. È un limite di Guix, e
+  questa decisione lo prende com'è invece di aggirarlo.
+- Gli attrezzi che Guix non ha vanno impacchettati prima di poter stare in una lista (vedi
+  0006). Per gli ambienti di piattaforma è il lavoro più grosso.
+
+* Scartato
+
+- /Portare la catena di moduli in Scheme./ Un costruttore di record che un motore fonde: di
+  nuovo un formato, con in più un motore proprio da mantenere.
+- /Un comando/ =arriccio shell= /che fa tutto./ Un modo proprio di fare le cose, là dove =guix
+  shell= e =direnv= bastano.
+- /Un/ =guix.scm= /per progetto./ Ha senso se il progetto è un pacchetto di Guix. Per avere
+  gli attrezzi è un pacchetto finto.

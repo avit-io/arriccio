@@ -19,7 +19,6 @@
 (define-module (arriccio packages intonaco)
   #:use-module (gnu packages)
   #:use-module (guix packages)
-  #:use-module (guix gexp)
   #:use-module (guix git-download)
   #:use-module ((guix utils) #:select (version>?))
   #:use-module (guix build-system)
@@ -27,6 +26,7 @@
   #:use-module (guix build-system go)
   #:use-module (guix build-system trivial)
   #:use-module ((guix licenses) #:prefix license:)
+  #:use-module (arriccio stage)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 match)
   #:export (intonaco
@@ -189,73 +189,17 @@ daemon named like the session.")
     (version %intonaco-version)
     (source %intonaco-source)
     (build-system trivial-build-system)
+    ;; What the build does is (arriccio build intonaco): here it is only named.
     (arguments
-     (list
-      #:modules '((guix build utils))
-      #:builder
-      (with-imported-modules '((guix build utils))
-        #~(begin
-            (use-modules (guix build utils)
-                         (ice-9 popen)
-                         (ice-9 textual-ports))
-            (let* ((share   (string-append #$output "/share/intonaco"))
-                   (libexec (string-append #$output "/libexec/intonaco/bin"))
-                   (bin     (string-append #$output "/bin"))
-                   (emacs   #$(file-append (guix-package* "emacs-no-x") "/bin/emacs"))
-                   (client  #$(file-append (guix-package* "emacs-no-x") "/bin/emacsclient"))
-                   (sh      #$(file-append (guix-package* "bash-minimal") "/bin/sh"))
-                   (ocra    (string-append #$%bottega-source "/lisp")))
-
-              (define (script file . lines)
-                (call-with-output-file file
-                  (lambda (port)
-                    (format port "#!~a~%" sh)
-                    (for-each (lambda (line) (display line port) (newline port))
-                              lines)))
-                (chmod file #o555))
-
-              (define (ocra-output what file)
-                ;; bottega writes the colours of Ocra for WHAT on standard output.
-                (let* ((port (open-pipe* OPEN_READ emacs "--batch" "-Q" "-L" ocra
-                                         "-l" "bottega-ocra" "-f" "bottega-ocra-batch"
-                                         what))
-                       (text (get-string-all port)))
-                  (unless (zero? (status:exit-val (close-pipe port)))
-                    (error "bottega-ocra-batch failed for" what))
-                  (call-with-output-file file (lambda (out) (display text out)))))
-
-              (setenv "HOME" (getcwd))
-
-              ;; The configuration, read-only in the store: the state goes to
-              ;; $XDG_STATE_HOME/intonaco, as early-init.el says.
-              (mkdir-p share)
-              (for-each (lambda (file)
-                          (copy-recursively (string-append #$%intonaco-source "/" file)
-                                            (string-append share "/" file)))
-                        '("early-init.el" "init.el" "lisp" "tmux"))
-              (make-file-writable (string-append share "/tmux"))
-              (install-file (string-append ocra "/bottega-ocra.eld")
-                            (string-append share "/ocra"))
-              (ocra-output "tmux" (string-append share "/tmux/ocra.conf"))
-              (ocra-output "tmux-light" (string-append share "/tmux/ocra-light.conf"))
-
-              ;; Emacs under its own name, first on the sessionizer's PATH.
-              (mkdir-p libexec)
-              (script (string-append libexec "/emacs")
-                      (string-append "exec " emacs " --init-directory=" share " \"$@\""))
-              (symlink client (string-append libexec "/emacsclient"))
-
-              (mkdir-p bin)
-              (symlink (string-append libexec "/emacs") (string-append bin "/intonaco"))
-              (script (string-append bin "/intonaco-sessionizer")
-                      (string-append "export PATH=" libexec ":"
-                                     #$(file-append (guix-package* "fzf") "/bin") ":"
-                                     #$(file-append (guix-package* "tmux") "/bin")
-                                     "${PATH:+:$PATH}")
-                      (string-append "exec "
-                                     #$(file-append intonaco-sessionizer
-                                                    "/bin/intonaco-sessionizer")
-                                     " \"$@\"")))))))
+     (list #:builder
+           (call-at-build '(arriccio build intonaco) 'install
+                          %intonaco-source
+                          %bottega-source
+                          (guix-package* "emacs-no-x")
+                          (guix-package* "bash-minimal")
+                          (guix-package* "fzf")
+                          (guix-package* "tmux")
+                          intonaco-sessionizer)))
     (propagated-inputs
      ;; Emacs itself too: its search paths (EMACSLOADPATH, TREE_SITTER_GRAMMAR_PATH) are
      ;; what puts the packages below in its reach.

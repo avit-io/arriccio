@@ -1,0 +1,64 @@
+#+title: 0001 — Guix è una libreria Scheme, non un formato da riempire
+#+language: it
+
+- Stato :: accettata
+- Prova :: Intonaco, in =modules/arriccio/packages/intonaco.scm=
+
+* Contesto
+
+Su Nix il modello che resta in mano è un albero di attributi con del codice dentro: stringhe di
+bash interpolate, fasi, hook. Il linguaggio dell'host e quello del build sono due, e l'ibrido è
+obbligato.
+
+Guix scritto come lo scrive Guix ha la stessa forma: record letterali, il codice di build
+iniettato con =#~= e =#$=, le fasi come lista da ritoccare con =modify-phases=. Passare da uno
+all'altro così cambia la sintassi e lascia il problema.
+
+Guix però ha una cosa che Nix non può avere: lo stesso linguaggio dalle due parti del build,
+con moduli veri e un REPL. L'ibrido qui è uno stile, e si può non adottarlo.
+
+* Decisione
+
+In arriccio Guix si usa come una libreria. Ciò che si tiene in mano sono moduli di procedure e
+di valori, che si caricano e si provano da =guix repl -L modules=. I file che =guix= legge
+(=system.scm=, =home.scm=, =manifest.scm=) sono l'ultima espressione: il punto in cui un valore
+gli viene consegnato.
+
+Tre regole.
+
+1. *O dato o procedura, mai l'ibrido.* Ciò che elenca è un dato, e resta un dato: una lista di
+   nomi, una tabella di versioni. Ciò che fa qualcosa è una procedura in un modulo. Nessun dato
+   contiene codice iniettato.
+2. *Una sola cucitura.* Quello che un build fa sta in =(arriccio build …)=: procedure comuni su
+   nomi di file, che non sanno di Guix. Il codice passa al build in un solo punto,
+   =(arriccio stage)=, e ci passa come una chiamata. Nessun pacchetto di arriccio ritocca delle
+   fasi.
+3. *Si compone con le operazioni di Scheme.* =append=, =map=, =compose=, una procedura che
+   restituisce un valore. Un servizio ha per valore una lista, o la cosa stessa, quando basta.
+
+#+begin_src scheme
+;; Il pacchetto nomina una procedura: non la contiene.
+(arguments
+ (list #:builder
+       (call-at-build '(arriccio build intonaco) 'install
+                      %intonaco-source %bottega-source emacs bash fzf tmux
+                      intonaco-sessionizer)))
+#+end_src
+
+* Conseguenze
+
+- =install= si chiama a mano, su due checkout e un Emacs qualunque, e dà lo stesso albero: il
+  build si prova senza costruire niente.
+- In =modules/= c'è un solo =gexp=, quello di =stage.scm=. Un controllo lo può verificare.
+- I record restano dove Guix li pretende: =package=, =operating-system=, =service-type=. Sono le
+  foglie. Le keyword restano dove le sue procedure le chiedono.
+- Il codice non si accorcia: si sposta. Si guadagna la forma, non le righe.
+- I pacchetti di Guix sono scritti nell'altro modo. Si usano, non si imitano.
+
+* Scartato
+
+- /Scrivere/ =(gexp …)= /al posto di/ =#~= /dappertutto./ Toglie il carattere, non l'ibrido.
+- /Un build system proprio che prende una procedura./ È la stessa idea con un pezzo in più da
+  mantenere: =trivial-build-system= e una chiamata bastano.
+- /Restare allo stile di Guix per coerenza con Guix./ Coerente, ma è la ragione per cui non
+  varrebbe la pena di cambiare.
