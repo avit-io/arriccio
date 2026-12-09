@@ -1,48 +1,63 @@
-#+title: 0009 — Nix resta dentro la macchina, e si ritira per gradi
+#+title: 0009 — Prima Guix è l'ospite, poi lo diventa Nix
 #+language: it
 
 - Stato :: proposta
+- Disegno :: [[file:../design.org::*Da dove si parte][Da dove si parte]]
 
 * Contesto
 
-Tutto ciò che funziona oggi funziona su Nix: gli ambienti dei progetti, la postazione, gli
-attrezzi che Guix non ha (vedi 0006). Una parte non si sposterà mai: chi lavora su macOS, dove
-Guix non c'è, e una libreria condivisa con altre persone, che non è di uno solo decidere.
+Tutto ciò che funziona oggi funziona su Nix: la macchina, la home, gli ambienti dei progetti,
+gli attrezzi che Guix non ha (vedi 0006). Una parte non si sposterà mai: chi lavora su macOS,
+dove Guix non c'è, e una libreria condivisa con altre persone.
 
-Rifare tutto prima di poter lavorare vorrebbe dire mesi senza una macchina.
+Una prima versione di questa decisione faceva partire tutto da una macchina Guix nuova, con Nix
+dentro. Regge su una macchina pulita. Su una che è in uso vuol dire cambiare sistema il primo
+giorno, e rifare la home prima di poter lavorare: non è un passaggio per gradi.
 
 * Decisione
 
-*Nix è un servizio della macchina Guix* (=nix-service-type=). Dal primo giorno ogni progetto si
-apre com'era, col suo =flake.nix=.
+La convivenza ha un verso, e il verso cambia una volta sola.
+
+*All'inizio l'ospite è Guix.* Sulla macchina che c'è si accende il demone di Guix, e arriccio
+si aggiunge come channel. La macchina e la home restano di Nix. I progetti passano uno alla
+volta.
 
 *La valvola è una riga.* In ogni progetto è =.envrc= a dire da dove viene l'ambiente: =use
-flake= oppure =use guix=. Un progetto passa a Guix quando ha un =manifest.scm= e quella riga
-cambia; torna indietro cambiandola di nuovo. I due file possono convivere.
+flake= oppure =use profile=. =flake.nix= e =manifest.scm= possono stare insieme; si torna
+indietro cambiando la riga.
 
-I gradi. Ognuno si ferma da solo, e l'ultimo può non arrivare.
+*La macchina di arriccio cresce accanto.* In una seconda distribuzione WSL, col suo disco. Non
+tocca l'altra. Ci si trasferisce quando ci si lavora meglio.
 
-| grado | cosa                                                             | si ferma se                                   |
-|-------+------------------------------------------------------------------+-----------------------------------------------|
-| 0     | lo stile: Intonaco riscritto secondo 0001                        | il dopo non è meglio del prima                |
-| 1     | la macchina: si avvia, e Nix ci gira dentro                      | un progetto di oggi non si apre               |
-| 2     | la home, una questione alla volta, secondo 0003                  | una questione viene peggio che su Nix         |
-| 3     | i pacchetti di release (0006) e le liste degli ambienti (0004)   | —                                             |
-| 4     | i progetti propri, da dove Guix è forte: Scheme, Racket          | l'ambiente Guix è più povero di quello Nix    |
-| 5     | lo strato privato (0002), e i progetti di lavoro che lo usano    | serve qualcosa della classe /c/ di 0006       |
+*Dopo il trasloco l'ospite è Nix* (=nix-service-type=), per i progetti che non sono passati.
+
+| grado | cosa                                                          | dove                    | si ferma se                             |
+|-------+---------------------------------------------------------------+-------------------------+-----------------------------------------|
+| 0     | lo stile: Intonaco riscritto secondo 0001                     | —                       | il dopo non è meglio del prima          |
+| 1     | Guix ospite; una questione di progetto, un progetto           | la macchina che c'è     | il file di variabili non arriva a direnv |
+| 2     | i pacchetti di release (0006) e le altre questioni di progetto | la macchina che c'è    | —                                       |
+| 3     | la macchina di arriccio si avvia                              | una distribuzione accanto | non si avvia                          |
+| 4     | la home, una questione alla volta (0003)                      | la distribuzione accanto | una questione viene peggio che prima   |
+| 5     | il trasloco: Nix diventa l'ospite                             | arriccio                | un progetto di oggi non si apre         |
+| 6     | lo strato privato (0002)                                      | arriccio                | serve qualcosa della classe /c/ di 0006 |
+
+I gradi 1–2 e 3–4 non dipendono l'uno dall'altro: si fanno nell'ordine che conviene.
 
 * Conseguenze
 
+- Il primo passo è piccolo e si annulla: una riga nella macchina, una in un progetto.
+- Il grado 1 mette alla prova il punto meno certo del disegno (0004) prima di tutto il resto, e
+  sulla macchina dove si lavora davvero.
 - Per un tempo lungo ci sono due gestori di pacchetti e due store. È il costo, ed è accettato.
-- Nessun progetto è costretto a muoversi. Quelli che dipendono da ciò che Guix non ha restano a
-  Nix finché quella mancanza c'è.
-- Una libreria su Nix condivisa con altri resta dov'è. Arriccio non la sostituisce: ne è la
-  versione di chi può usare Guix.
-- Il ritiro di Nix non è un obiettivo. Lo diventa se un giorno resta acceso per un progetto
-  solo.
+- Un =manifest.scm= scritto al grado 1 è lo stesso che servirà dopo il trasloco: il lavoro sui
+  progetti non si rifà.
+- Fino al grado 5 la home è una sola, quella di prima. Le questioni della home di arriccio si
+  provano solo nella distribuzione accanto.
+- Nessun progetto è costretto a muoversi. Il ritiro di Nix non è un obiettivo.
 
 * Scartato
 
-- /Passare tutto in una volta./ Mesi senza una macchina, e nessun modo di tornare indietro.
-- /Guix come gestore di pacchetti sopra un altro sistema./ La macchina non sarebbe un valore, e
-  le decisioni 0002, 0005 e 0007 poggiano su quello.
+- /Partire da una macchina Guix con Nix dentro./ È la prima versione di questa decisione.
+- /Guix home sopra la macchina che c'è, al posto di home-manager./ Due sistemi che scrivono
+  gli stessi file nella stessa cartella dell'utente: è il modo sicuro di rompere la home.
+- /Passare tutto in una volta./ Mesi senza una macchina.

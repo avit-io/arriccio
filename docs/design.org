@@ -130,10 +130,83 @@ all'ingresso.
 
 Si aggiunge un nome al manifest: =protobuf=, oppure un'altra questione, =k8s-environment=.
 
+** Arrivarci da un'altra macchina
+
+Non serve buttare quella che si ha. Vedi [[*Da dove si parte]].
+
 ** Usare la postazione al lavoro
 
 Si clona un secondo repository, privato, e si riconfigura da quello. La macchina è la stessa, più
 ciò che il lavoro richiede. Vedi [[*Gli strati]].
+
+* Da dove si parte
+
+Chi arriva ad arriccio ha già una macchina che funziona, quasi sempre con un altro sistema: qui
+l'esempio è NixOS dentro WSL, con gli ambienti dei progetti scritti in Nix. Arriccio non chiede
+di buttarla. Si comincia su due binari che non si toccano, e ognuno si può lasciare a metà.
+
+** A. I progetti, sulla macchina che c'è
+
+Guix entra come ospite. La macchina, la home e gli altri progetti restano come sono.
+
+1. Si accende il demone di Guix sulla macchina che c'è. Su NixOS è una riga:
+   =services.guix.enable = true;=
+2. Si aggiunge arriccio fra i channel dell'utente, e =guix pull=. Da quel momento le questioni
+   di progetto sono pacchetti che si chiamano per nome.
+3. Si installa la funzione =use profile= nella libreria di direnv (un file di tre righe).
+4. Si sceglie *un* progetto, e gli si mettono accanto i due file: =manifest.scm=, e in
+   =.envrc= la riga =use profile= al posto di =use flake=.
+
+Quel progetto ora prende i suoi attrezzi da Guix. Il suo =flake.nix= resta dov'è: per tornare
+indietro si rimette la riga di prima. Gli altri progetti non se ne accorgono.
+
+La stessa questione, prima e dopo:
+
+#+begin_example
+   prima (Nix)                               dopo (Guix)
+   ───────────                               ───────────
+   flake.nix                                 manifest.scm
+     b.empty                                   (specifications->manifest
+     |> b.withGo { version = "1_25"; }           '("go-environment"
+     |> b.withK8s { }                              "k8s-environment"))
+     |> b.withLoom { }                             "ci-environment"))
+
+   .envrc                                    .envrc
+     use flake                                 use profile
+
+   withK8s, nella libreria:                  k8s-environment, in arriccio:
+     pacchetti   kubectl, k9s, …               programmi  una lista di nomi
+     alias       k = kubecolor                 comandi    environments/k8s/bin/k
+     variabili   KUBECONFIG = …                variabili  environments/k8s/envrc
+#+end_example
+
+** B. La macchina e la home, in una distribuzione accanto
+
+WSL tiene più distribuzioni, ognuna col suo disco. Arriccio si importa /accanto/ a quella che
+c'è, con un altro nome:
+
+#+begin_src powershell
+wsl --import arriccio $env:USERPROFILE\wsl\arriccio arriccio-wsl2.tar.gz
+wsl -d arriccio
+#+end_src
+
+Non può rompere niente dell'altra. La si visita, le si aggiunge una questione alla volta (git,
+la shell, i colori), e ci si lavora quando ci si sta meglio che nell'altra. Fino ad allora il
+lavoro vero continua dove è sempre stato.
+
+** Quando i due binari si incontrano
+
+Quando la distribuzione di arriccio è abitabile, ci si trasferisce: i progetti già passati a
+Guix funzionano subito, perché il loro =manifest.scm= è lo stesso. Per quelli rimasti a Nix, la
+macchina di arriccio tiene Nix come ospite. I ruoli si sono invertiti, e nessun progetto è
+stato toccato per questo.
+
+| momento  | la macchina    | Guix                        | Nix                         |
+|----------+----------------+-----------------------------+-----------------------------|
+| oggi     | quella che c'è | non c'è                     | fa tutto                    |
+| binario A | quella che c'è | ospite: alcuni progetti    | la macchina, la home, il resto |
+| binario B | due, affiancate | fa una macchina di prova   | fa quella di lavoro         |
+| dopo     | arriccio       | la macchina, la home, i progetti passati | ospite: i progetti rimasti |
 
 * Com'è fatto
 
