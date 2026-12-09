@@ -1,17 +1,17 @@
-#+title: 0004 — Una questione di progetto è un pacchetto
+#+title: 0004 — Una questione di progetto è un manifest
 #+language: it
 
-- Stato :: proposta
+- Stato :: proposta; il meccanismo è provato
 - Disegno :: [[file:../design.org::*Il progetto][Il progetto]]
 
 * Contesto
 
 Su Nix l'ambiente di un progetto era una catena di moduli: uno per linguaggio, uno per
-piattaforma, uno per gli attrezzi di CI. Ogni modulo poteva dare pacchetti, variabili, alias,
-uno script da eseguire all'ingresso, un ambiente virtuale, la configurazione del formatter. Un
-motore li valutava in due passate e li fondeva.
+piattaforma, uno per gli attrezzi di CI. Ogni modulo era una funzione che poteva dare pacchetti,
+variabili, alias, uno script da eseguire all'ingresso, un ambiente virtuale, la configurazione
+del formatter. Un motore li valutava in due passate e li fondeva.
 
-L'idea era giusta: una questione porta insieme attrezzi, variabili e comandi, e si dice una
+L'idea era giusta: Kubernetes riguarda dei programmi, una variabile e un comando, e va detto una
 volta. Intorno all'idea è cresciuto il resto.
 
 - *Gli hook d'ingresso crescono.* Erano nati per esportare una variabile. Sono arrivati a
@@ -21,68 +21,79 @@ volta. Intorno all'idea è cresciuto il resto.
   diversa: gli alias sono dovuti diventare programmi.
 - *Le reazioni fra moduli servivano a non duplicare.* Una doppia passata e un registro di
   capacità, per ottenere un insieme.
-- *Una variabile che cambia loader o librerie rompe ciò che non è suo.* È servita una guardia.
-- *Un refuso in una chiave non faceva niente, in silenzio.* È servito un elenco di chiavi.
-- *I template marcivano.* Venticinque cartelle, da valutare tutte a ogni modifica.
+- *Un modulo conteneva cose di natura diversa.* Pacchetti, stringhe di shell, opzioni: per
+  questo serviva un motore che sapesse fonderle, una guardia sulle variabili pericolose, un
+  elenco di chiavi ammesse.
 
 =guix shell= dà un profilo: pacchetti, e le variabili che i pacchetti dichiarano. Non dà
 servizi, variabili libere, né niente che giri all'ingresso.
 
 * Decisione
 
-*Una questione di progetto è un pacchetto.* Porta nel profilo:
+*Una questione di progetto è una relazione, e si scrive con un manifest.* Ciò che mette in
+relazione sono pacchetti distinti, ognuno con un ruolo solo:
 
-- i suoi attrezzi, come input propagati;
-- i suoi comandi, in =bin/=;
-- le sue variabili, come frammento per direnv in =etc/envrc.d/=;
-- il /search path/ (=ENVRC_PATH=) che dice a direnv dove trovare i frammenti.
-
-È il meccanismo con cui in Guix un pacchetto porta più dei suoi programmi: file in una cartella
-nota del profilo, e una variabile che la indica. Il motore che fonde le questioni è il profilo.
+| cosa         | che cos'è                                                           |
+|--------------+---------------------------------------------------------------------|
+| gli attrezzi | i pacchetti di Guix, per nome                                       |
+| i comandi    | un pacchetto di programmi                                           |
+| le variabili | un /frammento/: un file per direnv, che un pacchetto installa in =etc/envrc.d/= |
+| il lettore   | =direnv-profile=: la funzione =use profile=, e la variabile =ENVRC_PATH= |
 
 #+begin_src scheme
-(define-public k8s-environment
-  (environment "k8s" '("kubectl" "kustomize" "helm" "k9s" "stern" "kubecolor")))
+(define go
+  (concern '("go" "gopls" "delve")
+           go-envrc direnv-profile))
 #+end_src
 
-Il progetto elenca le sue questioni, e =.envrc= ha una riga:
+Tre regole sui ruoli.
+
+- *Un frammento non porta niente.* Né gli attrezzi di cui parla, né chi lo legge. Non ha input
+  propagati.
+- *La variabile la dichiara chi la legge.* =ENVRC_PATH= è di =direnv-profile=, non dei
+  frammenti: come in Guix =EMACSLOADPATH= è di Emacs e non dei suoi pacchetti.
+- *Il patto fra frammenti e lettore è una cartella.* =etc/envrc.d/=, scritta in due posti: dove
+  i frammenti si installano, e dove il lettore cerca.
+
+Il progetto mette insieme le questioni, e =.envrc= ha una riga:
 
 #+begin_src scheme
 ;; manifest.scm
-(specifications->manifest '("go-environment" "k8s-environment" "protobuf"))
+(use-modules (guix profiles) (gnu packages) (arriccio manifests))
+(concatenate-manifests (list go racket (specifications->manifest '("jq"))))
 #+end_src
 
-#+begin_src sh
-# .envrc
-use profile
-#+end_src
-
-*Entrare in un ambiente legge dei file e non fa altro.* Ciò che su Nix girava all'ingresso è un
-comando, che si chiama quando serve.
+*Entrare in un ambiente legge dei file e non fa altro.*
 
 * Conseguenze
 
-- Una questione è detta una volta, e in un posto: un pacchetto, più una cartella di file nella
-  lingua di direnv e della shell.
-- Comporre è elencare. Lo stesso attrezzo due volte non fa danno; due questioni che vogliono lo
-  stesso file sono un conflitto che Guix segnala. Capacità e doppia passata non servono.
-- Funziona senza manifest: =guix shell k8s-environment=, da qualunque cartella.
-- Una versione diversa è un altro pacchetto, fatto dalla stessa procedura.
-- Lo strato privato (vedi 0002) aggiunge le sue questioni allo stesso modo.
-- Non ci sono template: un progetto nuovo sono due file di una riga.
-- =make check= valuta ogni questione al Guix fissato: è il controllo che su Nix valutava i
-  template.
-- Di arriccio ci sono una procedura (=environment=), una variabile (=ENVRC_PATH=) e una
-  funzione di direnv (=use profile=). È la superficie propria più grande del sistema, e sta in
-  una quarantina di righe.
-- Gli attrezzi che Guix non ha vanno impacchettati prima (vedi 0006).
+- Il motore che fonde è il profilo: unisce le cartelle dei pacchetti. Non c'è altro.
+- Lo stesso pacchetto in due questioni non fa danno: il profilo lo conta una volta.
+- Lo strato privato (vedi 0002) aggiunge frammenti, comandi e manifest suoi, allo stesso modo.
+- Non ci sono template: un progetto nuovo sono due file.
+- Una questione non si può nominare dalla riga di comando come un pacchetto (=guix shell
+  go-environment=): si passa da un manifest. È il prezzo di non avere un pacchetto che
+  raggruppa.
+- Il manifest di un progetto ha tre righe invece di una. È esplicito su cosa mette insieme.
+
+* Provato
+
+Con Guix 1.5 e direnv 2.37, in un progetto con le questioni =go= e =racket= e il pacchetto =jq=:
+
+- il profilo ha otto pacchetti: il lettore, elencato da due questioni, c'è una volta;
+- =guix shell --search-paths= esporta =ENVRC_PATH=, che indica =etc/envrc.d/= del profilo;
+- direnv dà =go=, =gopls=, =dlv=, =racket=, =jq= dal profilo, e legge i due frammenti:
+  =GOPATH= viene da =layout go=, =PLTUSERHOME= dal frammento di Racket;
+- nella cartella del progetto non viene scritto niente.
 
 * Scartato
 
-- /Liste di nomi in un modulo, e le variabili nella libreria di direnv./ Più semplice, ma la
-  questione si spezza in due posti e in due lingue: gli attrezzi qui, le variabili là.
-- /Una terza famiglia di servizi, per i progetti, piegata in un manifest./ È il modo in cui è
-  nata Guix home, e sarebbe coerente. Ma è un motore in più, per ottenere ciò che il profilo fa
+- /Una questione come pacchetto che propaga gli attrezzi e porta frammento e variabile./ È la
+  versione precedente di questa decisione, ed è stata costruita e provata: funziona. È scartata
+  perché fonde: un pacchetto che raggruppa altri pacchetti, e una variabile dichiarata da chi
+  non la legge. Comoda, e contro il modo in cui Guix divide i compiti.
+- /Liste di nomi in un modulo, e le variabili nella libreria di direnv./ La questione si spezza
+  in due posti senza che niente dica che vanno insieme.
+- /Una terza famiglia di servizi, per i progetti./ Un motore in più, per ciò che il profilo fa
   già.
-- /Portare la catena di moduli in Scheme./ Lo stesso motore di prima, in un'altra lingua.
 - /Un/ =guix.scm= /per progetto./ Ha senso se il progetto è un pacchetto di Guix.
