@@ -1,0 +1,321 @@
+#+title: Il disegno di arriccio
+#+language: it
+
+Questo documento dice com'è fatto il sistema: i pezzi, la forma di ognuno, come si incastrano.
+Il perché di ogni scelta sta nelle [[file:adr/README.org][decisioni]]. Qui c'è il sistema intero, e quattro casi seguiti
+dall'inizio alla fine.
+
+Stato: è un progetto. Esistono la macchina, la home, tmux e Intonaco. Il resto è da scrivere,
+e dove un meccanismo non è stato provato lo dico.
+
+* In una pagina
+
+Guix sa applicare tre valori: una macchina, una home, un profilo. Arriccio ha tre scale, una
+per valore. A ogni scala *una questione si dice una volta*, e si compone col mezzo che Guix ha
+a quella scala.
+
+| scala    | il valore          | chi lo applica                 | come si compone                  | una questione è              |
+|----------+--------------------+--------------------------------+----------------------------------+------------------------------|
+| macchina | =operating-system= | =guix system reconfigure=      | i servizi si estendono           | un tipo di servizio          |
+| home     | =home-environment= | la macchina, a ogni avvio      | i servizi si estendono           | un tipo di servizio          |
+| progetto | un profilo         | =guix shell=, chiamato da direnv | le cartelle del profilo si uniscono | un pacchetto              |
+
+Quattro assi attraversano le tre scale, e ognuno ha un mezzo solo:
+
+| asse                          | il mezzo                                                        |
+|-------------------------------+-----------------------------------------------------------------|
+| lo strato (pubblico, privato) | i channel: lo strato privato aggiunge elementi a delle liste    |
+| il tempo (quale Guix)         | =channels-lock.scm=                                             |
+| lo stadio (descrivere, costruire) | =(arriccio stage)=: una chiamata                            |
+| la lingua                     | ogni attrezzo nella sua: file veri, che Scheme compone          |
+
+La scala del progetto è quella dove Guix dà di meno, ed è dove sta la pensata: vedi
+[[*La scala del progetto]].
+
+* Da dove viene
+
+Il sistema di partenza, su Nix, aveva al centro un'idea buona: una /questione/ (Go, Kubernetes,
+la CI) è una funzione che contribuisce a un ambiente, e l'ambiente è la fusione delle questioni.
+Per farla funzionare ha dovuto costruirsi un motore: due passate, un registro di capacità, un
+elenco di chiavi ammesse, una guardia sulle variabili pericolose.
+
+Quel motore, in Guix, c'è già, due volte:
+
+- per la macchina e la home è l'*estensione dei servizi*: un grafo di tipi, e una piegatura che
+  li unisce e segnala i conflitti;
+- per un profilo è l'*unione delle cartelle*: ogni pacchetto porta i suoi file, il profilo li
+  mette insieme, e un /search path/ dice dove trovarli.
+
+L'idea resta, il motore si butta. È questo che arriccio prende dall'esperienza: non il modo, la
+questione detta una volta.
+
+| su Nix                                   | in arriccio                                              |
+|------------------------------------------+----------------------------------------------------------|
+| una funzione che descrive una questione  | un pacchetto (progetto), un tipo di servizio (home, macchina) |
+| il motore che fonde le questioni         | il profilo; la piegatura dei servizi                     |
+| le capacità: «c'è già qualcuno che…»     | niente: un profilo è un insieme                          |
+| l'hook d'ingresso                        | un frammento per direnv, portato dal pacchetto           |
+| gli alias                                | programmi in =bin/=, portati dal pacchetto               |
+| le opzioni di home-manager               | frammenti nella lingua dell'attrezzo                     |
+| il lock di ogni progetto                 | il lock della macchina                                   |
+| gli overlay                              | un nome nuovo                                            |
+| i template                               | due file di una riga                                     |
+
+* I pezzi
+
+Sono cinque procedure. Tutto il resto è Guix, oppure sono file.
+
+#+begin_src scheme
+;; lo stadio — c'è
+(call-at-build module procedure . arguments)   ; → builder
+;;   il build chiama PROCEDURE di MODULE con la cartella di output e ARGUMENTS
+
+;; la scala della macchina
+(machine home)                                 ; home-environment → operating-system
+
+;; la scala della home
+(fragment-service-type name package file line) ; → service-type
+;;   il valore del servizio è una lista di frammenti; FILE li include tutti, una LINE per uno
+
+;; la scala del progetto
+(environment name specifications)              ; → package
+;;   porta nel profilo gli attrezzi di SPECIFICATIONS, e i file di environments/NAME/
+
+;; i pacchetti che mancano
+(define-releases (name version url systems programs) …)   ; → pacchetti, uno per riga
+#+end_src
+
+E dove stanno:
+
+#+begin_example
+channels.scm  channels-lock.scm     quale Guix
+system.scm                          (machine (home-environment (services home-services)))
+home.scm                            la stessa home, da sola
+
+modules/arriccio/
+  stage.scm                         call-at-build
+  machine.scm                       machine: ciò che WSL impone, e il poco che la macchina dice
+  home.scm                          home-services: la lista
+  home/services/
+    fragments.scm                   fragment-service-type
+    tmux.scm git.scm ssh.scm        un attrezzo, un tipo: tutti fatti con fragment-service-type
+    shell.scm direnv.scm
+    intonaco.scm ocra.scm           questioni: non hanno file loro, estendono gli attrezzi
+  environments.scm                  environment, e le questioni di progetto: go, racket, k8s, ci…
+  packages/
+    releases.scm                    la tabella dei binari
+    intonaco.scm
+  build/                            ciò che i build fanno: procedure comuni
+
+files/                              i frammenti, ognuno nella lingua del suo attrezzo
+  tmux/base.conf  git/base.gitconfig  ssh/base.conf  nushell/base.nu  direnv/profile.sh
+environments/                       i file che le questioni di progetto portano nel profilo
+  go/envrc
+  k8s/envrc  k8s/bin/k
+  ci/bin/loom
+#+end_example
+
+Lo strato privato ha la stessa forma, con un altro prefisso: i suoi moduli, i suoi =files/=, i
+suoi =environments/=, e un =system.scm= che parte da =machine=.
+
+* La scala della macchina
+
+La macchina è una procedura della home, perché è la macchina a stenderla.
+
+#+begin_src scheme
+(define (machine home)
+  (operating-system
+    (host-name "arriccio")
+    …                                    ; ciò che WSL impone
+    (services
+     (list (service guix-service-type …)
+           (service guix-home-service-type `(("avit" ,home)))
+           (service nix-service-type)    ; vedi la decisione 0009
+           …))))
+#+end_src
+
+Dice poco di proposito. Gli attrezzi di una persona sono della home, quelli di un linguaggio
+del progetto. Alla macchina restano: l'utente, il demone di Guix, quello di Nix, docker, le
+autorità di certificazione.
+
+* La scala della home
+
+Una home è una lista di servizi. Ce ne sono di due specie.
+
+*Gli attrezzi.* Un attrezzo ha un tipo di servizio il cui valore è una lista di frammenti:
+file nella lingua dell'attrezzo. Il tipo genera solo il file radice, che li include. Sono tutti
+uguali, quindi li fa una procedura:
+
+#+begin_src scheme
+(define home-tmux-service-type
+  (fragment-service-type 'tmux "tmux" "tmux/tmux.conf"
+                         (lambda (fragment) (list "source-file " fragment "\n"))))
+
+(define home-git-service-type
+  (fragment-service-type 'git "git" "git/config"
+                         (lambda (fragment) (list "[include]\n\tpath = " fragment "\n"))))
+#+end_src
+
+=tmux.scm= di oggi è questa procedura scritta per un caso solo.
+
+*Le questioni.* Una questione non ha file suoi: estende gli attrezzi. Ocra dà i suoi colori a
+tmux, al terminale, all'editor; Intonaco mette l'editor nel profilo e un frammento in tmux.
+
+#+begin_src scheme
+(define home-services
+  (list (service home-tmux-service-type (list (local-file "files/tmux/base.conf")))
+        (service home-git-service-type  (list (local-file "files/git/base.gitconfig")))
+        (service home-direnv-service-type (list (local-file "files/direnv/profile.sh")))
+        (service home-shell-service-type …)
+        (service home-ocra-service-type)
+        (service home-intonaco-service-type)))
+#+end_src
+
+È una lista, e una lista si allunga con =append=: così entra lo strato privato.
+
+* La scala del progetto
+
+Qui Guix dà =guix shell=: un profilo, cioè dei pacchetti e le variabili che i pacchetti
+dichiarano. Niente servizi, niente variabili libere, niente che giri all'ingresso. Un progetto
+però ha bisogno di tre cose: attrezzi, variabili, comandi. E una questione le porta tutte e
+tre insieme: Kubernetes sono =kubectl= e =k9s=, più una variabile, più il comando =k=.
+
+La pensata: *una questione di progetto è un pacchetto*. Guix ha già il modo per far portare a
+un pacchetto più dei suoi programmi: mette dei file in una cartella nota del profilo, e dichiara
+il /search path/ che la trova. È come arrivano a Emacs i suoi pacchetti e le sue grammatiche.
+Qui la cartella è =etc/envrc.d=, e chi la legge è direnv.
+
+#+begin_src scheme
+(define-public k8s-environment
+  (environment "k8s" '("kubectl" "kustomize" "helm" "k9s" "stern" "kubecolor")))
+#+end_src
+
+=environment= fa un pacchetto con =copy-build-system=, senza una riga di build:
+
+| cosa porta           | da dove viene                     | dove finisce nel profilo        |
+|----------------------+-----------------------------------+---------------------------------|
+| gli attrezzi         | i nomi, come input propagati      | =bin/=, come sempre             |
+| i comandi            | =environments/k8s/bin/=           | =bin/=                          |
+| le variabili         | =environments/k8s/envrc=          | =etc/envrc.d/k8s=               |
+| dove trovarle        | il suo /search path/              | la variabile =ENVRC_PATH=       |
+
+Il progetto dice quali questioni ha, e basta:
+
+#+begin_src scheme
+;; manifest.scm
+(specifications->manifest '("go-environment" "k8s-environment" "protobuf"))
+#+end_src
+
+#+begin_src sh
+# .envrc
+use profile
+#+end_src
+
+=use profile= è una funzione di direnv, tre righe, che la home installa: chiama =use guix=, poi
+legge ogni file di =$ENVRC_PATH=. È nella lingua di direnv, e sta in =files/direnv/profile.sh=.
+
+Cosa si ottiene:
+
+- la questione è detta una volta: attrezzi, variabili e comandi in un pacchetto;
+- comporre è elencare: il profilo unisce le cartelle, e due pacchetti che vogliono lo stesso
+  file sono un conflitto che Guix segnala;
+- funziona anche senza manifest: =guix shell k8s-environment= da qualunque cartella;
+- una versione diversa è un altro pacchetto: =(go-environment "1.22")= in un manifest;
+- lo strato privato aggiunge le sue questioni allo stesso modo, e un progetto di lavoro le
+  elenca accanto alle altre;
+- entrare in un ambiente legge dei file e non fa altro.
+
+Cosa resta fuori: ciò che un progetto vuole solo per sé lo scrive nel suo =.envrc=, dopo =use
+profile=. È il suo file.
+
+* Quattro casi, dall'inizio alla fine
+
+** 1. Apro un progetto Go che ha la CI
+
+Nel progetto ci sono =manifest.scm= (=go-environment=, =ci-environment=) e =.envrc= (=use
+profile=). Entrando nella cartella:
+
+1. direnv chiama =guix shell=, che legge il manifest e risolve i due nomi nel Guix della
+   macchina: sono pacchetti di arriccio, trovati perché la home indica a Guix la cartella dei
+   moduli;
+2. Guix costruisce il profilo: =go=, =gopls=, =delve= propagati dal primo, =dagger= e =sops= dal
+   secondo, e in =etc/envrc.d= i file =go= e =ci=;
+3. direnv riceve =PATH= e =ENVRC_PATH=, e legge i due file: il primo è =layout go=, che mette
+   la cartella di Go dentro il progetto;
+4. il comando =loom= c'è, perché =ci-environment= lo porta in =bin/=. Non è partito niente.
+
+** 2. Cambio un colore di Ocra
+
+Ocra è una questione della home. La tavolozza sta in un file solo; il pacchetto di Intonaco ne
+ricava, costruendosi, il frammento per tmux, e il servizio lo consegna a
+=home-tmux-service-type=. Cambiato il colore e riconfigurato, tmux ha il frammento nuovo: nessuno
+ha toccato =tmux.conf=, che è generato e contiene solo le righe di inclusione.
+
+** 3. La stessa macchina, al lavoro
+
+Lo strato privato ha un =system.scm= di poche righe:
+
+#+begin_src scheme
+(define os
+  (machine (home-environment
+             (services (append work-services home-services)))))
+
+(operating-system
+  (inherit os)
+  (packages (cons company-ca (operating-system-packages os))))
+#+end_src
+
+- =company-ca= è un pacchetto con un certificato: Guix lo unisce agli altri della macchina.
+- =work-services= sono estensioni: un frammento per git con l'identità di lavoro (un
+  =includeIf=), un frammento per ssh, i segreti decifrati quando la home viene applicata.
+- Le sue questioni di progetto (i pattern dei repository privati, i comandi dei suoi cluster)
+  sono pacchetti suoi: =work-environment=, che un progetto di lavoro elenca nel manifest.
+
+Arriccio non è cambiato, e non sa che questo strato esiste.
+
+** 4. Mi serve un attrezzo che Guix non ha
+
+Aggiungo una riga alla tabella di =packages/releases.scm=: nome, versione, indirizzo, hash. Da
+quel momento il nome esiste (=guix shell kubectl=) e può stare nella lista di una questione.
+Quando Guix lo riceve, cancello la riga: il nome resta, e nessun altro file cambia.
+
+* Come scorre
+
+#+begin_example
+   file veri                    moduli                        valori                comandi
+   ─────────                    ──────                        ──────                ───────
+   files/tmux/base.conf ──┐
+   files/git/…            ├──▶  home/services/*  ──▶  home-services ─┐
+   (frammenti)            ┘     (tipi a frammenti)    (una lista)    │
+                                                                     ▼
+                                machine.scm ───────▶  (machine home) ──▶ guix system reconfigure
+                                                      operating-system      guix system image
+
+   environments/go/envrc ─┐
+   environments/k8s/bin/k ├──▶  environments.scm ──▶  go-environment ───▶ guix shell
+   (frammenti, comandi)   ┘     packages/releases     (pacchetti)          (da direnv)
+
+   channels-lock.scm ─────────────────────────────────────────────────▶ guix time-machine
+#+end_example
+
+A sinistra ci sono solo file nella lingua di qualcun altro e tabelle. Al centro solo Scheme:
+procedure che prendono file e nomi e restituiscono valori. A destra solo i comandi di Guix. Il
+codice che gira in un altro momento sta in =build/=, e ci arriva da =stage.scm=.
+
+* Cosa è di arriccio, e cosa no
+
+Di arriccio sono cinque procedure, una variabile (=ENVRC_PATH=) e una funzione di direnv (=use
+profile=). Ognuna sta in una ventina di righe. Tutto il resto è Guix usato com'è: i servizi e
+le loro estensioni, i profili e i search path, i channel, =copy-build-system=, =guix shell=.
+
+Non c'è un comando =arriccio=, e non c'è un motore.
+
+* Da provare
+
+- Che =copy-build-system= con una cartella locale come sorgente dia il pacchetto di una
+  questione senza altro, e che il suo search path arrivi a direnv attraverso =guix shell
+  --search-paths=. È il punto su cui poggia la scala del progetto: va provato per primo.
+- Che i frammenti di git reggano come soli =include=, senza perdere niente di ciò che oggi è
+  scritto in opzioni.
+- La shell interattiva: nushell avviata da tmux, con l'ambiente ereditato (decisione 0008).
+- Ciò che è elencato fra le questioni aperte delle [[file:adr/README.org][decisioni]].

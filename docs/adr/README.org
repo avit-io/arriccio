@@ -6,6 +6,8 @@ postazione WSL, una decina di pacchetti. Queste pagine dicono come le stesse que
 risolvono su Guix. Non è una traduzione: ogni decisione parte da ciò che l'esperienza ha
 insegnato, e cerca la risposta che Guix dà di suo.
 
+Com'è fatto il sistema, tutto insieme, sta nel [[file:../design.org][disegno]]. Qui c'è il perché, una scelta per pagina.
+
 Ogni decisione ha la stessa forma: il contesto (cosa si faceva, e cosa è andato storto), la
 decisione, le conseguenze, e ciò che è stato scartato.
 
@@ -14,7 +16,7 @@ decisione, le conseguenze, e ciò che è stato scartato.
 | [[file:0001-guix-come-libreria.org][0001]] | Guix è una libreria Scheme, non un formato da riempire           | accettata |
 | [[file:0002-due-strati.org][0002]] | Due strati: arriccio è pubblico, la personalizzazione lo estende | proposta  |
 | [[file:0003-la-lingua-dell-attrezzo.org][0003]] | La configurazione si scrive nella lingua dell'attrezzo           | proposta  |
-| [[file:0004-ambiente-di-progetto.org][0004]] | L'ambiente di un progetto: tre cose, tre strumenti               | proposta  |
+| [[file:0004-ambiente-di-progetto.org][0004]] | Una questione di progetto è un pacchetto                         | proposta  |
 | [[file:0005-un-solo-mondo.org][0005]] | Un solo Guix, fissato dalla macchina                             | proposta  |
 | [[file:0006-pacchetti-che-mancano.org][0006]] | I pacchetti che Guix non ha                                      | proposta  |
 | [[file:0007-fiducia-e-segreti.org][0007]] | Fiducia e segreti                                                | proposta  |
