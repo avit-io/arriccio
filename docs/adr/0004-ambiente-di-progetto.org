@@ -2,7 +2,7 @@
 #+language: it
 
 - Stato :: proposta
-- Disegno :: [[file:../design.org::*La scala del progetto][La scala del progetto]]
+- Disegno :: [[file:../design.org::*Il progetto][Il progetto]]
 
 * Contesto
 

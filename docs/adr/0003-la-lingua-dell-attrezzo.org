@@ -3,7 +3,7 @@
 
 - Stato :: proposta
 - Modello :: =modules/arriccio/home/services/tmux.scm=
-- Disegno :: [[file:../design.org::*La scala della home][La scala della home]]
+- Disegno :: [[file:../design.org::*La home][La home]]
 
 * Contesto
 
